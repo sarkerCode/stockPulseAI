@@ -180,6 +180,8 @@ export default function ContributorTracker({ seed }: Props) {
           <div className="field">
             <label htmlFor="ct-limit">Files</label>
             <select id="ct-limit" className="select" value={limit} onChange={(e) => setLimit(Number(e.target.value))}>
+              <option value={20}>20</option>
+              <option value={30}>30</option>
               <option value={50}>50</option>
               <option value={100}>100</option>
               <option value={200}>200</option>

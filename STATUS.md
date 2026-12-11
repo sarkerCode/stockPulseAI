@@ -33,6 +33,7 @@ Owner laptop constraints: i5-3210M (2c/4t), 8 GB RAM, Intel HD 4000, Windows 10,
 - Packaged exe launched OK on this laptop (window opens, ~258 MB total working set across Electron processes)
 - Dark/Light theme toggle added (header right-side button, persisted in localStorage `stockpulseai-theme`, light tokens in theme.css `[data-theme="light"]`); rebuild + dist + relaunch verified 2026-12-11
 - Sidebar brand block: `Created by sarkerCode` line below `Adobe Stock intelligence` (verified in rebuilt exe)
+- Contributor Tracker FILES limit options now include 20 and 30 (20 / 30 / 50 / 100 / 200 / All, default 50); rebuilt exe relaunched OK
 - NOT yet verified: clicking through the actual StockPulseAI GUI flows (owner manual test), keyword Video sub-scan endpoint, Apify fallback with a real token
 
 ## Current state
@@ -70,6 +71,7 @@ Owner laptop constraints: i5-3210M (2c/4t), 8 GB RAM, Intel HD 4000, Windows 10,
 2. `test: electron SSR probe for free search order` (scripts/probe-ssr.cjs + STATUS update)
 3. `docs: record dist build and launch verification in STATUS`
 4. `feat(theme): dark/light header toggle + created-by credit`
+5. `feat(contributor): add 20/30 files limit options`
 
 ## How to run
 

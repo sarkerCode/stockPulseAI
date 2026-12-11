@@ -2,7 +2,7 @@
 
 ## 1. Contributor Asset Tracker
 
-Input: contributor ID (digits) or profile URL (`/contributor/<id>/...`). Type filter: All Types / Photo / Illustration / Vector / Video. AI filter: All (AI + Non-AI) / AI only / Non-AI only. Files limit: 50 / 100 / 200 / All.
+Input: contributor ID (digits) or profile URL (`/contributor/<id>/...`). Type filter: All Types / Photo / Illustration / Vector / Video. AI filter: All (AI + Non-AI) / AI only / Non-AI only. Files limit: 20 / 30 / 50 / 100 / 200 / All (default 50).
 
 **Sort options (ProContributor style):**
 | Option | Behavior |
