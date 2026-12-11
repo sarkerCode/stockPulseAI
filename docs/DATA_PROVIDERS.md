@@ -71,3 +71,13 @@ try free ── success with ≥1 non-null download count ──▶ return (sour
 
 - `npm run probe:free` — Node GraphQL check (expects downloads=5 for 2236186922).
 - Compare any contributor against the sample CSV (213628749): order must match `order=nb_downloads` SSR order; first asset 5 downloads, next nine 1 each.
+
+## Google Trends providers (Niche Research)
+
+Chain order in `src/main/niche.ts` `getBundle()`: **official → direct → SerpApi → Apify → stale cache** (24h bundle cache, 7d Adobe-competition cache).
+
+- **Official (alpha):** only with a user-saved key + base URL (Settings → Google Trends API key). Consistently-scaled data designed for cross-request comparison of dozens of terms; endpoint path is configurable, parser is defensive — update `trendsOfficial.ts` from the invite docs when access lands.
+- **Free direct:** trendspyg/pytrends-style widget flow executed inside a hidden Electron window (`trendsFree.ts`): explore token → `api/explore` widgets → `widgetdata/multiline|relatedsearches|comparative`. trendspyg 1.9.0 (checked 2026-12-12) is the maintained pytrends fork in Python; we implement the same flow natively in TS instead of adding a Python+Chrome sidecar on this old laptop. Persisted partition cookies act as the returning-visitor session trendspyg recommends. Google rate-limits hard after bursts (429 for ~35min+ on the same IP — verified on this machine), so failures fall through automatically.
+- **SerpApi:** separate key field (SerpApi key does **not** work in the Apify field). `GET serpapi.com/search?engine=google_trends&data_type=TIMESERIES|GEO_MAP|GEO_MAP_0|RELATED_QUERIES`, free tier 100 searches/month; one bundle uses 2–3 searches, cached 24h. Parsers in `shared/trends.ts` (`parseSerpApi*`, fixture-tested).
+- **Apify:** `batuweb/google-trends-scraper` via the existing Apify token (~$0.002/search line, empty/rate-limited not charged). Output: interestOverTime points, interestByRegion, relatedQueries top/rising incl. Breakout.
+- Future candidate: TrendsAPI.ai free plan (100 REST req/month) — same provider-interface slot as SerpApi if wanted later.

@@ -2,15 +2,17 @@ import { useEffect, useState } from 'react';
 import ContributorTracker from './features/ContributorTracker.tsx';
 import KeywordResearch from './features/KeywordResearch.tsx';
 import AuditPage from './features/AuditPage.tsx';
+import NicheResearchPage from './features/NicheResearchPage.tsx';
 import SavedPage from './features/SavedPage.tsx';
 import SettingsPage from './features/SettingsPage.tsx';
 
-type Page = 'contributor' | 'keyword' | 'audit' | 'saved' | 'settings';
+type Page = 'contributor' | 'keyword' | 'audit' | 'niche' | 'saved' | 'settings';
 
 const NAV: { id: Page; label: string }[] = [
   { id: 'contributor', label: 'Contributor Tracker' },
   { id: 'keyword', label: 'Keyword Research' },
   { id: 'audit', label: 'Profile Audit' },
+  { id: 'niche', label: 'Niche Research' },
   { id: 'saved', label: 'Saved' },
   { id: 'settings', label: 'Settings' },
 ];
@@ -29,6 +31,12 @@ export default function App() {
   const [page, setPage] = useState<Page>('contributor');
   const [theme, setTheme] = useState<Theme>(initialTheme);
   const [trackerSeed, setTrackerSeed] = useState<{ creatorId: string; nonce: number } | null>(null);
+  const [keywordSeed, setKeywordSeed] = useState<{ keyword: string; nonce: number } | null>(null);
+
+  const researchKeyword = (keyword: string) => {
+    setKeywordSeed({ keyword, nonce: Date.now() });
+    setPage('keyword');
+  };
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -86,8 +94,9 @@ export default function App() {
         </header>
         <main className="main">
           {page === 'contributor' && <ContributorTracker seed={trackerSeed} />}
-          {page === 'keyword' && <KeywordResearch onTrackCreator={trackCreator} />}
+          {page === 'keyword' && <KeywordResearch onTrackCreator={trackCreator} seed={keywordSeed} />}
           {page === 'audit' && <AuditPage />}
+          {page === 'niche' && <NicheResearchPage onResearchKeyword={researchKeyword} />}
           {page === 'saved' && <SavedPage />}
           {page === 'settings' && <SettingsPage />}
         </main>

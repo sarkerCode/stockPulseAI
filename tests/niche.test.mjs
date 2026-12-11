@@ -7,6 +7,9 @@ import {
   mapApifyTrendItem,
   monthScore,
   parseRisingValue,
+  parseSerpApiGeoMap,
+  parseSerpApiRelated,
+  parseSerpApiTimeline,
   parseWidgetTimeline,
   peakMonth,
   risingScore,
@@ -133,6 +136,44 @@ test('parseWidgetTimeline splits parallel value arrays per term', () => {
   );
   assert.equal(parsed[0].points[1].v, 20);
   assert.equal(parsed[1].points[0].v, 50);
+});
+
+test('SerpApi parsers: timeline, geo map and related queries', () => {
+  const timeline = parseSerpApiTimeline(
+    {
+      interest_over_time: {
+        timeline_data: [
+          { date: 'Dec 29, 2024 – Jan 4, 2025', timestamp: '1735430400', values: [{ query: 'coffee', extracted_value: 8 }, { query: 'tea', extracted_value: 20 }] },
+          { date: 'Jan 5 – 11, 2025', timestamp: '1736035200', values: [{ query: 'coffee', extracted_value: 16 }, { query: 'tea', extracted_value: 10 }] },
+        ],
+      },
+    },
+    ['coffee', 'tea'],
+  );
+  assert.equal(timeline.get('coffee')[1].v, 16);
+  assert.equal(timeline.get('tea')[0].v, 20);
+
+  const geoSingle = parseSerpApiGeoMap(
+    { interest_by_region: { geo_map_data: [{ geo: 'US', geo_name: 'United States', extracted_value: 100 }, { geo: 'GB', geo_name: 'United Kingdom', extracted_value: 40 }] } },
+    ['coffee'],
+  );
+  assert.equal(geoSingle.get('coffee')[0].name, 'United States');
+
+  const geoMulti = parseSerpApiGeoMap(
+    { interest_by_region: { geo_map_data: [{ geo: 'US', geo_name: 'United States', values: [{ query: 'coffee', extracted_value: 90 }, { query: 'tea', extracted_value: 30 }] }] } },
+    ['coffee', 'tea'],
+  );
+  assert.equal(geoMulti.get('tea')[0].value, 30);
+
+  const related = parseSerpApiRelated({
+    related_queries: {
+      top: [{ query: 'coffee machine', value: '100', extracted_value: 100 }],
+      rising: [{ query: 'coffee gadgets', value: 'Breakout' }, { query: 'coffee deals', value: '+250%' }],
+    },
+  });
+  assert.equal(related.top[0].query, 'coffee machine');
+  assert.equal(related.rising[0].breakout, true);
+  assert.equal(related.rising[1].pct, 250);
 });
 
 test('reference data: 15 buyer countries and 12 seasonal months', () => {

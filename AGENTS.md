@@ -36,19 +36,21 @@ npm run dist         # build + electron-builder --win --dir (dir build, not yet 
 ```
 src/main/            Electron main process (Node). ALL network calls live here.
   main.ts            Window + IPC registration only.
-  settings.ts        API key storage (safeStorage encrypted, masked tail only shown in UI).
+  settings.ts        API keys storage — Apify / Google Trends alpha / SerpApi are SEPARATE keys (safeStorage encrypted, masked tail only). A SerpApi key does not work in the Apify field and vice versa.
   store.ts           Snapshots + saved assets JSON in Electron userData.
   providers/
     router.ts        Free-first fallback chain. NEVER call providers from renderer.
     freeAdobe.ts     FREE provider: SSR search pages (hidden BrowserWindow) + GraphQL enrichment.
-    apify.ts         API-key fallback provider (ClearPath Apify actor, user's own token).
+    apify.ts         API-key fallback provider (ClearPath Adobe actor + BatuWeb Trends actor, user's own token).
+    trendsFree.ts / trendsOfficial.ts / trendsSerpApi.ts   Google Trends providers (direct widget flow / official alpha / SerpApi).
+  niche.ts           Niche Research orchestration: provider chain + cache + Adobe competition enrichment.
 src/preload/         contextBridge -> window.stockPulseAPI (typed, see src/shared/types.ts).
 src/renderer/        React UI only. No Node, no direct fetch to Adobe/Apify.
   App.tsx            Sidebar shell + page switching + Track deep-link state.
-  features/          ContributorTracker.tsx, KeywordResearch.tsx, AuditPage.tsx, SavedPage.tsx, SettingsPage.tsx
+  features/          ContributorTracker.tsx, KeywordResearch.tsx, AuditPage.tsx, NicheResearchPage.tsx, SavedPage.tsx, SettingsPage.tsx
   components/        AssetCard.tsx (shared by both features)
   theme.css          Design tokens — unique StockPulseAI palette. Do NOT copy ProContributor/Gtrik colors.
-src/shared/          types.ts + logic.ts + audit.ts (profile-audit rule engine) — pure, erasable-types only, imported by main AND renderer.
+src/shared/          types.ts + logic.ts + audit.ts (profile-audit rules) + trends.ts (niche scoring/parsers) — pure, erasable-types only, imported by main AND renderer.
                      logic.ts is unit-tested with node --test (Node type stripping). No enums/namespaces there.
 scripts/             dev.mjs (dev runner), probe-free.mjs (live GraphQL check), probe-ssr.cjs (Electron SSR check)
 tests/               logic.test.mjs

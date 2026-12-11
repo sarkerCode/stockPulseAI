@@ -145,6 +145,76 @@ export function parseWidgetTimeline(
   }));
 }
 
+// ---- SerpApi Google Trends parsers (pure, fixture-tested) ----
+// TIMESERIES response: interest_over_time.timeline_data[] = {date, timestamp, values:[{query, extracted_value}]}
+// GEO_MAP / GEO_MAP_0 response: interest_by_region.geo_map_data[] = {geo, geo_name, extracted_value}
+//   or compared entries with values:[{query, extracted_value}].
+// RELATED_QUERIES response: related_queries.{rising,top}[] = {query, value, extracted_value}
+
+export function parseSerpApiTimeline(json: Record<string, unknown>, terms: string[]): Map<string, { t: number; v: number }[]> {
+  const timeline = ((json.interest_over_time as Record<string, unknown> | undefined)?.timeline_data as Array<Record<string, unknown>>) ?? [];
+  const out = new Map<string, { t: number; v: number }[]>();
+  for (const term of terms) out.set(term, []);
+  for (const row of timeline) {
+    const t = row.timestamp != null ? Number(row.timestamp) * 1000 : Date.parse(String(row.date ?? ''));
+    if (!Number.isFinite(t)) continue;
+    const values = (row.values as Array<Record<string, unknown>>) ?? [];
+    for (const entry of values) {
+      const q = String(entry.query ?? '');
+      const found = terms.find((term) => term.toLowerCase() === q.toLowerCase());
+      if (!found) continue;
+      const v = typeof entry.extracted_value === 'number' ? entry.extracted_value : Number(entry.value);
+      if (Number.isFinite(v)) out.get(found)?.push({ t, v });
+    }
+  }
+  return out;
+}
+
+export function parseSerpApiGeoMap(json: Record<string, unknown>, terms: string[]): Map<string, { code: string; name: string; value: number }[]> {
+  const geoData = ((json.interest_by_region as Record<string, unknown> | undefined)?.geo_map_data as Array<Record<string, unknown>>) ??
+    (json.geo_map_data as Array<Record<string, unknown>>) ?? [];
+  const out = new Map<string, { code: string; name: string; value: number }[]>();
+  for (const term of terms) out.set(term, []);
+  for (const entry of geoData) {
+    const code = String(entry.geo ?? entry.geo_code ?? '');
+    const name = String(entry.geo_name ?? entry.name ?? entry.geo ?? '');
+    const values = entry.values as Array<Record<string, unknown>> | undefined;
+    if (Array.isArray(values) && values.length > 0) {
+      for (const v of values) {
+        const q = String(v.query ?? '');
+        const found = terms.find((term) => term.toLowerCase() === q.toLowerCase());
+        const num = typeof v.extracted_value === 'number' ? v.extracted_value : Number(v.value);
+        if (found && Number.isFinite(num)) out.get(found)?.push({ code, name, value: num });
+      }
+    } else if (terms.length === 1) {
+      const num = typeof entry.extracted_value === 'number' ? entry.extracted_value : Number(entry.value);
+      if (Number.isFinite(num)) out.get(terms[0])?.push({ code, name, value: num });
+    }
+  }
+  for (const list of out.values()) list.sort((a, b) => b.value - a.value);
+  return out;
+}
+
+export function parseSerpApiRelated(json: Record<string, unknown>): { top: RelatedQuery[]; rising: RelatedQuery[] } {
+  const rel = (json.related_queries as Record<string, unknown> | undefined) ?? {};
+  const mapList = (list: unknown, rising: boolean): RelatedQuery[] => {
+    if (!Array.isArray(list)) return [];
+    return list.map((entry) => {
+      const e = entry as Record<string, unknown>;
+      const rawValue = e.value;
+      const parsed = rising ? parseRisingValue(typeof rawValue === 'string' ? rawValue : null) : { pct: null, breakout: false };
+      return {
+        query: String(e.query ?? ''),
+        value: typeof e.extracted_value === 'number' ? e.extracted_value : null,
+        rising,
+        breakout: parsed.breakout,
+        pct: parsed.pct,
+      };
+    });
+  };
+  return { top: mapList(rel.top, false), rising: mapList(rel.rising, true) };
+}
+
 // Percent change of average interest: last windowDays vs the window before it (from the series end).
 export function deltaPct(points: { t: number; v: number }[], windowDays = 90): number | null {
   if (points.length < 4) return null;

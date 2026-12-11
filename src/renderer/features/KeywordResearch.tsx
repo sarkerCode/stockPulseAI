@@ -5,9 +5,10 @@ import AssetCard from '../components/AssetCard.tsx';
 
 interface Props {
   onTrackCreator: (creatorId: string) => void;
+  seed?: { keyword: string; nonce: number } | null;
 }
 
-export default function KeywordResearch({ onTrackCreator }: Props) {
+export default function KeywordResearch({ onTrackCreator, seed }: Props) {
   const [keyword, setKeyword] = useState('');
   const [type, setType] = useState<TypeFilter>('all');
   const [sort, setSort] = useState<KeywordSort>('recent-downloads');
@@ -21,6 +22,7 @@ export default function KeywordResearch({ onTrackCreator }: Props) {
   const [progress, setProgress] = useState<ProgressEvent[]>([]);
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [elapsedSec, setElapsedSec] = useState(0);
+  const [searchedKeyword, setSearchedKeyword] = useState('');
 
   useEffect(() => {
     const api = window.stockPulseAPI;
@@ -39,17 +41,26 @@ export default function KeywordResearch({ onTrackCreator }: Props) {
   }, []);
 
   useEffect(() => {
+    if (!seed) return;
+    setKeyword(seed.keyword);
+    void runScan(seed.keyword);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seed?.nonce]);
+
+  useEffect(() => {
     if (!loading || !startedAt) return;
     const t = window.setInterval(() => setElapsedSec(Math.round((Date.now() - startedAt) / 1000)), 500);
     return () => window.clearInterval(t);
   }, [loading, startedAt]);
 
-  const runScan = async () => {
+  const runScan = async (q?: string) => {
     const api = window.stockPulseAPI;
-    if (!keyword.trim()) {
+    const query = (q ?? keyword).trim();
+    if (!query) {
       setError('Type a keyword first.');
       return;
     }
+    setSearchedKeyword(query);
     if (!api) {
       setError('Open this app in Electron (npm run dev) — browser preview has no data providers.');
       return;
@@ -61,7 +72,7 @@ export default function KeywordResearch({ onTrackCreator }: Props) {
     setStartedAt(Date.now());
     setElapsedSec(0);
     try {
-      const data = await api.keywordResearch({ keyword: keyword.trim(), type, ai, sort, count });
+      const data = await api.keywordResearch({ keyword: query, type, ai, sort, count });
       setResult(data);
       if (data.warnings.length) setNotice(data.warnings.join(' '));
     } catch (err) {
@@ -176,7 +187,7 @@ export default function KeywordResearch({ onTrackCreator }: Props) {
       {result ? (
         <>
           <p className="muted small mt">
-            “{keyword}” — {result.assets.length} results (source: {result.source === 'free' ? 'Free (Adobe)' : 'API key'}) — sorted by{' '}
+            “{searchedKeyword || keyword}” — {result.assets.length} results (source: {result.source === 'free' ? 'Free (Adobe)' : 'API key'}) — sorted by{' '}
             {sort === 'recent-downloads' ? 'download pace (downloads per day), so the fastest-selling files come first' : sort.replace('-', ' ')}.
             Adobe does not give download dates; <b>NEW</b> marks files uploaded in the last 30 days.
           </p>

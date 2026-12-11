@@ -68,9 +68,11 @@ export interface SettingsInfo {
   hasGoogleKey: boolean;
   googleMaskedKey: string | null;
   googleBaseUrl: string | null;
+  hasSerpApiKey: boolean;
+  serpMaskedKey: string | null;
 }
 
-export type TrendSource = 'official' | 'direct' | 'apify';
+export type TrendSource = 'official' | 'direct' | 'serpapi' | 'apify';
 
 export interface TrendPoint {
   date: string; // ISO date yyyy-mm-dd
@@ -228,7 +230,8 @@ export interface AuditScanResult {
 
 export interface Snapshot {
   id: string;
-  kind: 'contributor' | 'keyword' | 'audit';
+  kind: 'contributor' | 'keyword' | 'audit' | 'niche';
+  nicheRows?: BestKeywordRow[];
   label: string;
   createdAt: string;
   source: AssetSource;
@@ -255,6 +258,8 @@ export interface StockPulseAPI {
   scanProfile: (profileId: string, options: { fresh: boolean; newOnly: boolean }) => Promise<AuditScanResult>;
   setGoogleKey: (key: string, baseUrl: string) => Promise<SettingsInfo>;
   clearGoogleKey: () => Promise<SettingsInfo>;
+  setSerpApiKey: (key: string) => Promise<SettingsInfo>;
+  clearSerpApiKey: () => Promise<SettingsInfo>;
   nicheScan: (input: NicheScanInput) => Promise<NicheResult>;
   countryTrends: (input: CountryScanInput) => Promise<NicheResult>;
   monthTrends: (input: MonthScanInput) => Promise<NicheResult>;

@@ -193,6 +193,24 @@ a { color: var(--mint); }
 .issue-line { font-size: 12px; line-height: 1.45; color: var(--amber); }
 .issue-line.sev-high { color: #ff9c9c; }
 
+/* Niche Research */
+.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.data-table th { text-align: left; color: var(--faint); font-size: 10px; text-transform: uppercase; letter-spacing: 1px; padding: 12px 12px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.data-table td { padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; white-space: nowrap; }
+.data-table tbody tr { cursor: pointer; }
+.data-table tbody tr:hover { background: var(--surface-2); }
+.data-table tbody tr.row-selected { background: var(--surface-3); }
+.data-table .kw-cell { font-weight: 700; white-space: normal; min-width: 170px; }
+.opp-badge { border-radius: 8px; padding: 3px 9px; font-weight: 800; font-size: 12px; border: 1px solid var(--border-strong); }
+.opp-high { color: #06231b; background: var(--mint); border-color: transparent; }
+.opp-med { color: var(--amber); border-color: var(--amber-dim); }
+.opp-low { color: var(--muted); }
+.sparkline { display: block; max-width: 100%; }
+.bar-row { display: grid; grid-template-columns: 140px 1fr 36px; gap: 10px; align-items: center; padding: 3px 0; font-size: 12px; }
+.bar-label { color: var(--muted); }
+.bar-track { height: 8px; border-radius: 99px; background: var(--surface-3); overflow: hidden; display: block; }
+.bar-fill { display: block; height: 100%; background: linear-gradient(90deg, var(--mint), var(--amber)); }
+
 @media (max-width: 980px) {
   .audit-layout { grid-template-columns: 1fr; }
 }

@@ -95,11 +95,34 @@ export default function SavedPage() {
             <h2>{active.label}</h2>
             <span className="muted small">{active.assets.length} files · saved {new Date(active.createdAt).toLocaleString()}</span>
           </div>
-          <div className="asset-grid">
-            {active.assets.map((asset, i) => (
-              <AssetCard key={asset.id} asset={asset} index={i} variant="contributor" copiedLabel={null} onCopy={() => undefined} onSave={() => undefined} />
-            ))}
-          </div>
+          {active.nicheRows && active.nicheRows.length > 0 ? (
+            <div className="panel" style={{ overflowX: 'auto', padding: 0, marginTop: 12 }}>
+              <table className="data-table">
+                <thead>
+                  <tr><th>#</th><th>Keyword</th><th>Interest</th><th>Trend 90d</th><th>Adobe supply</th><th>Competition</th><th>Opportunity</th></tr>
+                </thead>
+                <tbody>
+                  {active.nicheRows.map((r) => (
+                    <tr key={r.keyword}>
+                      <td>{r.rank}</td>
+                      <td className="kw-cell">{r.keyword}</td>
+                      <td>{r.avgInterest != null ? Math.round(r.avgInterest) : '—'}</td>
+                      <td>{r.deltaPct90 != null ? `${r.deltaPct90}%` : '—'}</td>
+                      <td>{r.adobe?.supply != null ? r.adobe.supply.toLocaleString() : '—'}</td>
+                      <td>{r.competition}</td>
+                      <td>{r.opportunity ?? '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="asset-grid">
+              {active.assets.map((asset, i) => (
+                <AssetCard key={asset.id} asset={asset} index={i} variant="contributor" copiedLabel={null} onCopy={() => undefined} onSave={() => undefined} />
+              ))}
+            </div>
+          )}
         </>
       ) : null}
     </section>

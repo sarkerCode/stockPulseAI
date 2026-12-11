@@ -2,7 +2,8 @@ import { keywordResearchWithFallback } from './providers/router.ts';
 import { trendsApify } from './providers/apify.ts';
 import { getTrendsBundleOfficial } from './providers/trendsOfficial.ts';
 import { TrendsSession } from './providers/trendsFree.ts';
-import { getApiKey, getGoogleKey } from './settings.ts';
+import { getApiKey, getGoogleKey, getSerpApiKey } from './settings.ts';
+import { trendsSerpApi } from './providers/trendsSerpApi.ts';
 import { getNicheCache, setNicheCache } from './store.ts';
 import {
   BUYER_COUNTRIES,
@@ -74,6 +75,16 @@ async function getBundle(
     attempts.push({ name: 'official', run: () => getTrendsBundleOfficial(terms, geo, timeframe) });
   }
   attempts.push({ name: 'direct', run: () => session.fetchBundle(terms, geo, timeframe) });
+  const serpKey = getSerpApiKey();
+  if (serpKey) {
+    attempts.push({
+      name: 'serpapi',
+      run: async () => {
+        const termTrends = await trendsSerpApi(terms, geo, timeframe, serpKey, progress);
+        return termTrends;
+      },
+    });
+  }
   const apifyToken = getApiKey();
   if (apifyToken) {
     attempts.push({

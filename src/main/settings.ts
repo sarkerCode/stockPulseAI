@@ -9,6 +9,8 @@ interface SettingsFile {
   googleKeyEncrypted?: string; // official Google Trends API (alpha) key, optional
   googleKeyPlain?: string;
   googleBaseUrl?: string; // optional alpha endpoint base URL from the access invite/docs
+  serpApiKeyEncrypted?: string; // SerpApi key (separate from Apify — not interchangeable)
+  serpApiKeyPlain?: string;
 }
 
 function settingsPath(): string {
@@ -101,9 +103,47 @@ export function clearGoogleKey(): SettingsInfo {
   return getSettingsInfo();
 }
 
+export function getSerpApiKey(): string | null {
+  const data = readFile();
+  if (data.serpApiKeyEncrypted && safeStorage.isEncryptionAvailable()) {
+    try {
+      return safeStorage.decryptString(Buffer.from(data.serpApiKeyEncrypted, 'base64'));
+    } catch {
+      return null;
+    }
+  }
+  return data.serpApiKeyPlain ?? null;
+}
+
+export function setSerpApiKey(key: string): SettingsInfo {
+  const trimmed = key.trim();
+  const data = readFile();
+  if (!trimmed) {
+    delete data.serpApiKeyEncrypted;
+    delete data.serpApiKeyPlain;
+  } else if (safeStorage.isEncryptionAvailable()) {
+    data.serpApiKeyEncrypted = safeStorage.encryptString(trimmed).toString('base64');
+    delete data.serpApiKeyPlain;
+  } else {
+    data.serpApiKeyPlain = trimmed;
+    delete data.serpApiKeyEncrypted;
+  }
+  writeFile(data);
+  return getSettingsInfo();
+}
+
+export function clearSerpApiKey(): SettingsInfo {
+  const data = readFile();
+  delete data.serpApiKeyEncrypted;
+  delete data.serpApiKeyPlain;
+  writeFile(data);
+  return getSettingsInfo();
+}
+
 export function getSettingsInfo(): SettingsInfo {
   const key = getApiKey();
   const googleKey = getGoogleKey();
+  const serpKey = getSerpApiKey();
   const mask = (k: string) => `••••${k.slice(-4)}`;
   return {
     hasApiKey: !!key,
@@ -111,5 +151,7 @@ export function getSettingsInfo(): SettingsInfo {
     hasGoogleKey: !!googleKey,
     googleMaskedKey: googleKey ? mask(googleKey) : null,
     googleBaseUrl: getGoogleBaseUrl(),
+    hasSerpApiKey: !!serpKey,
+    serpMaskedKey: serpKey ? mask(serpKey) : null,
   };
 }
