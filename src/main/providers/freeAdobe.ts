@@ -137,63 +137,74 @@ function buildSearchUrl(opts: {
   return `${base}?${params.join('&')}`;
 }
 
-// Load an Adobe search page in a hidden Electron window (real Chromium passes Adobe's
-// DataDome bot check, plain Node fetch does not), then read its server-rendered JSON.
-async function loadSsrSearchPage(url: string): Promise<SsrPage> {
-  const win = new BrowserWindow({
-    show: false,
-    width: 1100,
-    height: 800,
-    webPreferences: { partition: 'persist:stockpulseai-adobe' },
-  });
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('Adobe page load timed out')), 45000);
-      win.webContents.once('did-finish-load', () => {
-        clearTimeout(timer);
-        resolve();
-      });
-      win.webContents.once('did-fail-load', (_e, _code, desc) => {
-        clearTimeout(timer);
-        reject(new Error(`Adobe page failed to load: ${desc}`));
-      });
-      void win.loadURL(url);
-    });
+// Load Adobe search pages in ONE hidden Electron window reused for the whole scan
+// (real Chromium passes Adobe's DataDome check; plain Node fetch does not).
+// Robustness: Adobe/DataDome often aborts the first navigation (ERR_ABORTED) and redirects,
+// so a failed/aborted load is NOT fatal — we poll for the server-rendered JSON and retry once.
+// (This was the intermittent "Adobe page failed to load" bug, worse on 200/All multi-page scans.)
+class SsrSession {
+  private win: BrowserWindow;
 
-    const deadline = Date.now() + 15000;
-    for (;;) {
-      const parsed = await win.webContents.executeJavaScript(
-        `(() => {
-          const el = document.getElementById('image-detail-json');
-          if (!el) return null;
+  constructor() {
+    this.win = new BrowserWindow({
+      show: false,
+      width: 1100,
+      height: 800,
+      webPreferences: { partition: 'persist:stockpulseai-adobe' },
+    });
+  }
+
+  close(): void {
+    if (!this.win.isDestroyed()) this.win.destroy();
+  }
+
+  async loadSearchPage(url: string): Promise<SsrPage> {
+    let lastError = '';
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        // Ignore navigation promise rejection (ERR_ABORTED during DataDome redirect is normal).
+        void this.win.loadURL(url).catch(() => undefined);
+        const deadline = Date.now() + 30000;
+        while (Date.now() < deadline) {
           try {
-            const data = JSON.parse(el.textContent);
-            const assets = Object.values(data).filter(a => a && a.content_id).map(a => ({
-              id: String(a.content_id),
-              title: a.title || '',
-              thumbnailUrl: a.thumbnail_url_webp || a.thumbnail_url || a.content_thumb_large_url || null,
-              url: a.content_url || '',
-              creatorName: a.creator || a.author || '',
-              creatorId: String(a.creator_id || ''),
-              categoryName: a.category && a.category.name ? a.category.name : null,
-              mediaType: a.media_type_label || a.asset_type || 'File',
-              orderKey: Number(a.order_key || 0),
-            }));
-            const text = document.body ? document.body.innerText : '';
-            const m = text.match(/([\\d,]+)\\s+results/i);
-            return { assets, totalEstimate: m ? parseInt(m[1].replace(/,/g, ''), 10) : null };
-          } catch { return null; }
-        })()`,
-      ) as SsrPage | null;
-      if (parsed && parsed.assets.length > 0) {
-        parsed.assets.sort((a, b) => a.orderKey - b.orderKey);
-        return parsed;
+            const parsed = (await this.win.webContents.executeJavaScript(
+              `(() => {
+                const el = document.getElementById('image-detail-json');
+                if (!el) return null;
+                try {
+                  const data = JSON.parse(el.textContent);
+                  const assets = Object.values(data).filter(a => a && a.content_id).map(a => ({
+                    id: String(a.content_id),
+                    title: a.title || '',
+                    thumbnailUrl: a.thumbnail_url_webp || a.thumbnail_url || a.content_thumb_large_url || null,
+                    url: a.content_url || '',
+                    creatorName: a.creator || a.author || '',
+                    creatorId: String(a.creator_id || ''),
+                    categoryName: a.category && a.category.name ? a.category.name : null,
+                    mediaType: a.media_type_label || a.asset_type || 'File',
+                    orderKey: Number(a.order_key || 0),
+                  }));
+                  const text = document.body ? document.body.innerText : '';
+                  const m = text.match(/([\\d,]+)\\s+results/i);
+                  return { assets, totalEstimate: m ? parseInt(m[1].replace(/,/g, ''), 10) : null };
+                } catch { return null; }
+              })()`,
+            )) as SsrPage | null;
+            if (parsed && parsed.assets.length > 0) {
+              parsed.assets.sort((a, b) => a.orderKey - b.orderKey);
+              return parsed;
+            }
+          } catch {
+            // Navigation/disposal races while the page redirects — keep polling.
+          }
+          await new Promise((r) => setTimeout(r, 700));
+        }
+        lastError = 'search data not found on page after load';
+      } catch (err) {
+        lastError = err instanceof Error ? err.message : String(err);
       }
-      if (Date.now() > deadline) throw new Error('Adobe search data not found on page (blocked or no results).');
-      await new Promise((r) => setTimeout(r, 600));
     }
-  } finally {
-    if (!win.isDestroyed()) win.destroy();
+    throw new Error(`Adobe page failed to load after retry (${lastError}). Adobe may be throttling right now — try again in a moment.`);
   }
 }
 
@@ -230,6 +241,7 @@ function applyAiFilter(assets: Asset[], ai: TrackContributorInput['ai']): Asset[
 }
 
 async function fetchSsrPages(
+  session: SsrSession,
   makeUrl: (page: number) => string,
   maxPages: number,
   progress: ProgressFn,
@@ -241,7 +253,7 @@ async function fetchSsrPages(
   let totalEstimate: number | null = null;
   for (let page = 1; page <= maxPages; page++) {
     progress({ stage: `${stagePrefix}-${page}`, label: `${stageLabel} (page ${page})…`, done: false });
-    const result = await loadSsrSearchPage(makeUrl(page));
+    const result = await session.loadSearchPage(makeUrl(page));
     if (page === 1) totalEstimate = result.totalEstimate;
     let added = 0;
     for (const a of result.assets) {
@@ -264,13 +276,21 @@ export async function trackContributorFree(input: TrackContributorInput, progres
   const maxPages = input.limit <= 0 ? 20 : Math.max(1, Math.ceil(input.limit / 100));
   const warnings: string[] = [];
 
-  const { assets: ssr, totalEstimate } = await fetchSsrPages(
-    (page) => buildSearchUrl({ creatorId, type: input.type, order, page }),
-    maxPages,
-    progress,
-    'track-page',
-    'Contributor scan',
-  );
+  const session = new SsrSession();
+  let ssrResult: { assets: SsrAsset[]; totalEstimate: number | null };
+  try {
+    ssrResult = await fetchSsrPages(
+      session,
+      (page) => buildSearchUrl({ creatorId, type: input.type, order, page }),
+      maxPages,
+      progress,
+      'track-page',
+      'Contributor scan',
+    );
+  } finally {
+    session.close();
+  }
+  const { assets: ssr, totalEstimate } = ssrResult;
   if (ssr.length === 0) throw new Error('Adobe returned no assets for this contributor (blocked or empty portfolio).');
 
   const sliced = input.limit > 0 ? ssr.slice(0, input.limit) : ssr;
@@ -307,9 +327,12 @@ export async function keywordResearchFree(input: KeywordResearchInput, progress:
   const seen = new Set<string>();
   let totalEstimate: number | null = null;
 
+  const session = new SsrSession();
+  try {
   for (const scan of typesToScan) {
     try {
       const { assets, totalEstimate: typeTotal } = await fetchSsrPages(
+        session,
         (page) => buildSearchUrl({ keyword: input.keyword, type: scan.type, order, page }),
         pagesPerType,
         progress,
@@ -327,6 +350,9 @@ export async function keywordResearchFree(input: KeywordResearchInput, progress:
       warnings.push(`${scan.label} failed in free mode (${err instanceof Error ? err.message : String(err)}).`);
       progress({ stage: `kw-${scan.type}-1`, label: scan.label, done: true });
     }
+  }
+  } finally {
+    session.close();
   }
 
   if (merged.length === 0) throw new Error('Free keyword scan returned no results (Adobe may have blocked the page).');

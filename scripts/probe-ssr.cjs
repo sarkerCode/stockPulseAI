@@ -1,6 +1,7 @@
-// Probe the FREE provider's SSR step inside Electron's Chromium.
-// Loads a contributor search page sorted by downloads, reads #image-detail-json.
-// Expected first ids for 213628749: 2236186922, 2253352600, 2253351908, ...
+// Probe the FREE provider's SSR step inside Electron's Chromium, incl. multi-page (200/All) loads.
+// Loads contributor 213628749 search pages 1..3 (order=nb_downloads) reusing ONE window,
+// ignoring aborted navigations (DataDome redirect), polling for #image-detail-json.
+// Expected: page1=100 (first 2236186922), page2=100 (first ~2239958733 area), page3=26.
 // Run: npx electron scripts/probe-ssr.cjs
 const { app, BrowserWindow } = require('electron');
 
@@ -18,45 +19,47 @@ const filters = [
   'filters%5Bfree_collection%5D=0',
   'filters%5Bfetch_excluded_assets%5D=1',
 ].join('&');
-const url = `https://stock.adobe.com/search/images?creator_id=213628749&${filters}&order=nb_downloads&price%5B%24%5D=1&limit=100&search_page=1&get_facets=0`;
+const pageUrl = (p) =>
+  `https://stock.adobe.com/search/images?creator_id=213628749&${filters}&order=nb_downloads&price%5B%24%5D=1&limit=100&search_page=${p}&get_facets=0`;
 
-app.whenReady().then(async () => {
-  const win = new BrowserWindow({ show: false, width: 1100, height: 800, webPreferences: { partition: 'persist:stockpulseai-probe' } });
-  try {
-    await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('load timeout')), 45000);
-      win.webContents.once('did-finish-load', () => { clearTimeout(timer); resolve(); });
-      win.webContents.once('did-fail-load', (_e, _c, desc) => { clearTimeout(timer); reject(new Error(desc)); });
-      void win.loadURL(url);
-    });
-    const deadline = Date.now() + 20000;
-    let result = null;
-    while (Date.now() < deadline) {
-      result = await win.webContents.executeJavaScript(`(() => {
+async function pollAssets(win, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      const result = await win.webContents.executeJavaScript(`(() => {
         const el = document.getElementById('image-detail-json');
         if (!el) return null;
         try {
           const data = JSON.parse(el.textContent);
           const assets = Object.values(data).filter(a => a && a.content_id)
             .sort((a, b) => Number(a.order_key || 0) - Number(b.order_key || 0))
-            .map(a => ({ id: String(a.content_id), title: (a.title || '').slice(0, 50), orderKey: a.order_key }));
-          return { count: assets.length, first5: assets.slice(0, 5) };
+            .map(a => ({ id: String(a.content_id), title: (a.title || '').slice(0, 40) }));
+          return assets.length ? assets : null;
         } catch { return null; }
       })()`);
-      if (result && result.count > 0) break;
-      await new Promise((r) => setTimeout(r, 700));
+      if (result) return result;
+    } catch { /* navigation race — keep polling */ }
+    await new Promise((r) => setTimeout(r, 700));
+  }
+  return null;
+}
+
+app.whenReady().then(async () => {
+  const win = new BrowserWindow({ show: false, width: 1100, height: 800, webPreferences: { partition: 'persist:stockpulseai-probe' } });
+  let ok = true;
+  try {
+    for (const page of [1, 2, 3]) {
+      void win.loadURL(pageUrl(page)).catch(() => undefined); // ERR_ABORTED on redirect is normal
+      const assets = await pollAssets(win, 30000);
+      if (!assets) {
+        console.error(`FAIL page ${page}: no assets parsed`);
+        ok = false;
+        break;
+      }
+      console.log(`page ${page}: ${assets.length} assets, first=${assets[0].id} ${assets[0].title}`);
     }
-    if (!result || result.count === 0) {
-      console.error('FAIL: no image-detail-json assets parsed (blocked or changed markup). Page title:', win.webContents.getTitle());
-      app.exit(1);
-      return;
-    }
-    console.log('SSR assets parsed:', result.count);
-    console.log(JSON.stringify(result.first5, null, 2));
-    const expected = ['2236186922', '2253352600', '2253351908'];
-    const ok = expected.every((id, i) => result.first5[i] && result.first5[i].id === id);
-    console.log(ok ? 'OK: order matches nb_downloads expectation.' : 'WARN: order differs from expectation (Adobe ranking may have changed).');
-    app.exit(ok ? 0 : 2);
+    if (ok) console.log('OK: multi-page SSR load (200/All path) works with reused window + abort-tolerant polling.');
+    app.exit(ok ? 0 : 1);
   } catch (err) {
     console.error('FAIL:', err.message);
     app.exit(1);

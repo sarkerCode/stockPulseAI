@@ -29,6 +29,7 @@ Owner laptop constraints: i5-3210M (2c/4t), 8 GB RAM, Intel HD 4000, Windows 10,
 - `npm test` — PASS 6/6 (pace, NEW30, growth, recent-sort, CSV, Apify mapping)
 - `npm run probe:free` — PASS from plain Node: asset 2236186922 downloads=5, views=0, 34 keywords, creationDate matches CSV exactly
 - `npx electron scripts/probe-ssr.cjs` — PASS in Electron Chromium: contributor 213628749 `nb_downloads` order 2236186922 → 2253352600 → 2253351908 → 2253351243 → 2239959866 (matches CSV/Apify order)
+- Multi-page SSR probe (pages 1–3, reused window): PASS 100 / 100 / 26 assets — this is the 200/All path
 - `npm run dist` — PASS: `release/win-unpacked/StockPulseAI.exe` (193 MB, unsigned, default Electron icon)
 - Packaged exe launched OK on this laptop (window opens, ~258 MB total working set across Electron processes)
 - Dark/Light theme toggle added (header right-side button, persisted in localStorage `stockpulseai-theme`, light tokens in theme.css `[data-theme="light"]`); rebuild + dist + relaunch verified 2026-12-11
@@ -64,6 +65,7 @@ Owner laptop constraints: i5-3210M (2c/4t), 8 GB RAM, Intel HD 4000, Windows 10,
 - Free keyword "Recent downloads" sorts a fetched pool (≤200/type) by pace — not a full-catalogue pace ranking. Documented in UI warning + FEATURES.md.
 - Free AI filter uses GraphQL `isGentech` (approximate); Apify provider has exact `isGenerativeAi`/`isFireflyGenerated`.
 - Adobe SSR via hidden window adds a few seconds/page; progress events show per-page/per-type status.
+- FIXED 2026-12-11: intermittent "Adobe page failed to load" on 200/All scans. Cause: loader rejected on the first `did-fail-load` (ERR_ABORTED during DataDome redirect, empty description). Fix in `freeAdobe.ts` (`SsrSession`): one reused hidden window per scan, aborted navigations ignored, poll for `#image-detail-json` up to 30s, one retry, navigation-race errors caught. Verified by multi-page probe above.
 
 ## Commit log
 
@@ -72,6 +74,7 @@ Owner laptop constraints: i5-3210M (2c/4t), 8 GB RAM, Intel HD 4000, Windows 10,
 3. `docs: record dist build and launch verification in STATUS`
 4. `feat(theme): dark/light header toggle + created-by credit`
 5. `feat(contributor): add 20/30 files limit options`
+6. `fix(free): robust SSR page loading for multi-page (200/All) scans`
 
 ## How to run
 
