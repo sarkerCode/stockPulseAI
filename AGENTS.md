@@ -45,10 +45,10 @@ src/main/            Electron main process (Node). ALL network calls live here.
 src/preload/         contextBridge -> window.stockPulseAPI (typed, see src/shared/types.ts).
 src/renderer/        React UI only. No Node, no direct fetch to Adobe/Apify.
   App.tsx            Sidebar shell + page switching + Track deep-link state.
-  features/          ContributorTracker.tsx, KeywordResearch.tsx, SavedPage.tsx, SettingsPage.tsx
+  features/          ContributorTracker.tsx, KeywordResearch.tsx, AuditPage.tsx, SavedPage.tsx, SettingsPage.tsx
   components/        AssetCard.tsx (shared by both features)
   theme.css          Design tokens — unique StockPulseAI palette. Do NOT copy ProContributor/Gtrik colors.
-src/shared/          types.ts + logic.ts — pure, erasable-types only, imported by main AND renderer.
+src/shared/          types.ts + logic.ts + audit.ts (profile-audit rule engine) — pure, erasable-types only, imported by main AND renderer.
                      logic.ts is unit-tested with node --test (Node type stripping). No enums/namespaces there.
 scripts/             dev.mjs (dev runner), probe-free.mjs (live GraphQL check), probe-ssr.cjs (Electron SSR check)
 tests/               logic.test.mjs

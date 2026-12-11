@@ -1,17 +1,18 @@
 import { ageLabel, downloadsPerDay, isNew30 } from '@shared/logic';
-import type { Asset } from '@shared/types';
+import type { Asset, AuditIssue } from '@shared/types';
 
 interface Props {
   asset: Asset;
   index: number;
-  variant: 'contributor' | 'keyword';
+  variant: 'contributor' | 'keyword' | 'audit';
+  issues?: AuditIssue[];
   copiedLabel: string | null;
   onCopy: (text: string, label: string) => void;
   onSave: (asset: Asset) => void;
   onTrackCreator?: (creatorId: string) => void;
 }
 
-export default function AssetCard({ asset, index, variant, copiedLabel, onCopy, onSave, onTrackCreator }: Props) {
+export default function AssetCard({ asset, index, variant, issues, copiedLabel, onCopy, onSave, onTrackCreator }: Props) {
   const api = window.stockPulseAPI;
   const pace = downloadsPerDay(asset);
   const mediaLabel = (asset.mediaType || 'File').toUpperCase().slice(0, 14);
@@ -55,11 +56,15 @@ export default function AssetCard({ asset, index, variant, copiedLabel, onCopy, 
           </div>
         )}
 
-        <div className="pills">
-          {aiLabel ? <span className={`pill ${aiLabel === 'AI' ? 'ai' : 'nonai'}`}>{aiLabel}</span> : null}
-          {asset.categoryName ? <span className="pill">{asset.categoryName}</span> : null}
-          {asset.views != null && variant === 'contributor' ? <span className="pill">👁 {asset.views} views</span> : null}
-        </div>
+        {variant === 'audit' ? (
+          <AuditInfo asset={asset} issues={issues ?? []} />
+        ) : (
+          <div className="pills">
+            {aiLabel ? <span className={`pill ${aiLabel === 'AI' ? 'ai' : 'nonai'}`}>{aiLabel}</span> : null}
+            {asset.categoryName ? <span className="pill">{asset.categoryName}</span> : null}
+            {asset.views != null && variant === 'contributor' ? <span className="pill">Views {asset.views}</span> : null}
+          </div>
+        )}
 
         <div className="asset-actions">
           {variant === 'contributor' ? (
@@ -83,5 +88,58 @@ export default function AssetCard({ asset, index, variant, copiedLabel, onCopy, 
         </div>
       </div>
     </article>
+  );
+}
+
+function AuditInfo({ asset, issues }: { asset: Asset; issues: AuditIssue[] }) {
+  const areas: { key: AuditIssue['area']; label: string }[] = [
+    { key: 'ai', label: 'AI' },
+    { key: 'title', label: 'Title' },
+    { key: 'keywords', label: 'Keywords' },
+    { key: 'category', label: 'Category' },
+  ];
+  if (issues.some((i) => i.area === 'releases')) areas.push({ key: 'releases', label: 'Releases' });
+
+  const dotClass = (area: AuditIssue['area']) => {
+    const inArea = issues.filter((i) => i.area === area);
+    if (inArea.length === 0) return 'dot ok';
+    return inArea.some((i) => i.severity === 'high') ? 'dot bad' : 'dot warn';
+  };
+
+  return (
+    <>
+      <div className="muted small">
+        ID: {asset.id} • {asset.mediaType}
+        {asset.categoryName ? ` • ${asset.categoryName}` : ''} • Keywords: {asset.keywords.length}
+      </div>
+      <div className="pills">
+        {asset.isGenerativeAi === true ? (
+          <span className="pill nonai">AI mark ✓</span>
+        ) : asset.isGenerativeAi === false ? (
+          <span className="pill">Non-AI</span>
+        ) : (
+          <span className="pill">AI mark unknown</span>
+        )}
+      </div>
+      <div className="audit-dots">
+        {areas.map((a) => (
+          <span key={a.key} className="audit-dot-item">
+            <span className={dotClass(a.key)} /> {a.label}
+          </span>
+        ))}
+      </div>
+      {issues.length === 0 ? (
+        <div className="audit-clean">No problems found ✓</div>
+      ) : (
+        <div className="audit-issues">
+          {issues.slice(0, 3).map((issue, i) => (
+            <div key={`${issue.ruleId}-${i}`} className={`issue-line sev-${issue.severity}`}>
+              • {issue.message}
+            </div>
+          ))}
+          {issues.length > 3 ? <div className="issue-line">+ {issues.length - 3} more issue(s)</div> : null}
+        </div>
+      )}
+    </>
   );
 }

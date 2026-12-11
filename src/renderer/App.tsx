@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
 import ContributorTracker from './features/ContributorTracker.tsx';
 import KeywordResearch from './features/KeywordResearch.tsx';
+import AuditPage from './features/AuditPage.tsx';
 import SavedPage from './features/SavedPage.tsx';
 import SettingsPage from './features/SettingsPage.tsx';
 
-type Page = 'contributor' | 'keyword' | 'saved' | 'settings';
+type Page = 'contributor' | 'keyword' | 'audit' | 'saved' | 'settings';
 
 const NAV: { id: Page; label: string }[] = [
   { id: 'contributor', label: 'Contributor Tracker' },
   { id: 'keyword', label: 'Keyword Research' },
+  { id: 'audit', label: 'Profile Audit' },
   { id: 'saved', label: 'Saved' },
   { id: 'settings', label: 'Settings' },
 ];
@@ -85,6 +87,7 @@ export default function App() {
         <main className="main">
           {page === 'contributor' && <ContributorTracker seed={trackerSeed} />}
           {page === 'keyword' && <KeywordResearch onTrackCreator={trackCreator} />}
+          {page === 'audit' && <AuditPage />}
           {page === 'saved' && <SavedPage />}
           {page === 'settings' && <SettingsPage />}
         </main>

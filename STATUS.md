@@ -37,7 +37,8 @@ Owner laptop constraints: i5-3210M (2c/4t), 8 GB RAM, Intel HD 4000, Windows 10,
 - Dark/Light theme toggle added (header right-side button, persisted in localStorage `stockpulseai-theme`, light tokens in theme.css `[data-theme="light"]`); rebuild + dist + relaunch verified 2026-12-11
 - Sidebar brand block: `Created by sarkerCode` line below `Adobe Stock intelligence` (verified in rebuilt exe)
 - Contributor Tracker FILES limit options now include 20 and 30 (20 / 30 / 50 / 100 / 200 / All, default 50); rebuilt exe relaunched OK
-- NOT yet verified: clicking through the actual StockPulseAI GUI flows (owner manual test), keyword Video sub-scan endpoint, Apify fallback with a real token
+- Audit: `npm run build` PASS, `npm test` PASS 20/20 (14 audit rule tests with official-Adobe-rule fixtures), dist rebuild + relaunch OK
+- NOT yet verified: clicking through the actual StockPulseAI GUI flows (owner manual test) — incl. audit scan of profile 213645786 vs Gtrik screenshot summary (81 files; numbers may drift over time), keyword Video sub-scan endpoint, Apify fallback with a real token
 
 ## Current state
 
@@ -54,6 +55,7 @@ Owner laptop constraints: i5-3210M (2c/4t), 8 GB RAM, Intel HD 4000, Windows 10,
 - [x] Keyword Research UI (Gtrik-style sorts, per-type scan progress, NEW badge, Track deep-link, Save all)
 - [x] Saved page (snapshots + saved assets)
 - [x] Profile Audit backend: rule engine (`shared/audit.ts`, 14 tests), profiles + portfolio cache store, scan IPC with cache / fresh / new-files-only semantics
+- [x] Profile Audit UI: profiles panel (add/delete, all-AI flag), scan one/all, report header + grade badge + stat cards, top keywords, filters (All/Problems/No AI mark/Downloaded), grouped guideline findings, audit file cards, files+issues CSVs, save report snapshot. Both themes supported, header toggle unchanged.
 
 ## Not done / next steps
 
@@ -78,6 +80,8 @@ Owner laptop constraints: i5-3210M (2c/4t), 8 GB RAM, Intel HD 4000, Windows 10,
 4. `feat(theme): dark/light header toggle + created-by credit`
 5. `feat(contributor): add 20/30 files limit options`
 6. `fix(free): robust SSR page loading for multi-page (200/All) scans`
+7. `feat(audit): rule engine, profiles cache and scan IPC`
+8. `feat(audit): profile audit page UI (profiles, report, CSVs)`
 
 ## How to run
 
