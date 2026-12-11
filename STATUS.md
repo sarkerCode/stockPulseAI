@@ -1,0 +1,77 @@
+# STATUS.md — StockPulseAI
+
+> Living status file. Update this in **every** commit. Any agent: read this first.
+
+Last updated: 2026-12-11 (build session 1)
+Branch: `main` · Repo: https://github.com/sarkerCode/stockPulseAI.git
+
+## What this app is
+
+StockPulseAI — Windows desktop app (Electron + React + TS):
+1. **Contributor Asset Tracker** — any contributor ID → files with exact download counts, portfolio growth, top keywords, copy title/tags, CSV export.
+2. **Keyword Research** — keyword scan sorted by download pace, Track button deep-links into the contributor tracker.
+
+Owner laptop constraints: i5-3210M (2c/4t), 8 GB RAM, Intel HD 4000, Windows 10, C: nearly full (work on E:). Hence Electron (no Rust/Tauri yet), minimal deps, no native modules.
+
+## Verified facts (evidence, not guesses)
+
+- Adobe public web JSON has **no** download count, keywords, or upload date per asset.
+- Adobe search sort `order=nb_downloads` works server-side (ranking only, no numbers).
+- **Free exact counts WORK via Adobe GraphQL**: `POST https://stock.adobe.com/graphql`, header `x-api-key: AdobeStockClient2`, query `getAssetDetails(_ids:[...]) { metadata { creationDate metrics { downloads views } keywords category { name } contributor { id name } } }`.
+  - Verified live: asset `2236186922` → `downloads: 5, views: 0`, keywords/category/creationDate all match the Apify CSV sample for contributor `213628749` exactly.
+  - `npm run probe:free` re-verifies this from plain Node.
+- Apify fallback actor: `clearpath/adobe-stock-scraper` ("Adobe Stock Scraper & Analyzer: Downloads, Views, Keywords"), pay-per-event ≈ $0.99/1000 assets on Free plan + start fee. Output fields mapped in `src/shared/logic.ts: mapApifyItem`.
+- Sample contributor for testing: `213628749` (Mstpiara, 226 assets). Top asset `2236186922` = 5 downloads; next 9 assets = 1 download each (per CSV).
+
+## Verification evidence (2026-12-11, this laptop)
+
+- `npm run build` — PASS (tsc + esbuild main/preload + vite renderer)
+- `npm test` — PASS 6/6 (pace, NEW30, growth, recent-sort, CSV, Apify mapping)
+- `npm run probe:free` — PASS from plain Node: asset 2236186922 downloads=5, views=0, 34 keywords, creationDate matches CSV exactly
+- `npx electron scripts/probe-ssr.cjs` — PASS in Electron Chromium: contributor 213628749 `nb_downloads` order 2236186922 → 2253352600 → 2253351908 → 2253351243 → 2239959866 (matches CSV/Apify order)
+- NOT yet verified: clicking through the actual StockPulseAI GUI (owner manual test via `npm run dev`), keyword Video sub-scan endpoint, Apify fallback with a real token
+
+## Current state
+
+- [x] Scaffold: Electron + React + Vite + TS, esbuild main/preload, dev runner
+- [x] Docs system: AGENTS.md, README.md, docs/*.md, this STATUS.md
+- [x] Unique dark theme (charcoal-teal + mint/amber), app shell sidebar
+- [x] Shared types + pure logic (pace, growth, CSV, sorts, Apify mapping) + unit tests
+- [x] Settings: API key stored encrypted (safeStorage), masked tail in UI
+- [x] Store: snapshots + saved assets (JSON in userData)
+- [x] Free provider: SSR search via hidden BrowserWindow + GraphQL enrichment (downloads/views/keywords/date/category)
+- [x] API provider: Apify run + dataset polling, used only as fallback
+- [x] Router: free-first → API-key fallback, source labelled in UI
+- [x] Contributor Tracker UI (ProContributor-style sorts) + growth stats + top keywords + CSV export
+- [x] Keyword Research UI (Gtrik-style sorts, per-type scan progress, NEW badge, Track deep-link, Save all)
+- [x] Saved page (snapshots + saved assets)
+
+## Not done / next steps
+
+- [ ] Manual GUI test by owner via `npm run dev` (headless CI here cannot click Electron UI)
+- [ ] Verify free SSR BrowserWindow loader on owner machine for: contributor `213628749`, keyword scan all-types incl. Video endpoint
+- [ ] Package installer test: `npm run dist` (electron-builder --dir), then decide NSIS installer + code signing (unsigned SmartScreen warning expected)
+- [ ] Possible: Tauri migration later (provider layer is portable; renderer unchanged)
+- [ ] Possible: scheduled re-scan / download-gained tracking (needs local history table; Apify actor has trackChanges)
+
+## Known issues / risks
+
+- Free GraphQL web key (`AdobeStockClient2`) is Adobe-controlled and can rotate; `probe:free` detects it; router then needs an API key.
+- Free keyword "Recent downloads" sorts a fetched pool (≤200/type) by pace — not a full-catalogue pace ranking. Documented in UI warning + FEATURES.md.
+- Free AI filter uses GraphQL `isGentech` (approximate); Apify provider has exact `isGenerativeAi`/`isFireflyGenerated`.
+- Adobe SSR via hidden window adds a few seconds/page; progress events show per-page/per-type status.
+
+## Commit log
+
+1. `feat: StockPulseAI v1 — free Adobe contributor tracker + keyword research` (scaffold, theme/UI, providers, docs, tests — all verified above)
+2. `test: electron SSR probe for free search order` (scripts/probe-ssr.cjs + this STATUS update)
+
+## How to run
+
+```bash
+npm install
+npm run dev        # desktop window for manual test
+npm test           # logic unit tests
+npm run probe:free # live free-provider check (expects downloads=5)
+npm run build      # production build check
+```

@@ -1,0 +1,62 @@
+import { app, BrowserWindow, ipcMain, shell } from 'electron';
+import path from 'node:path';
+import { clearApiKey, getSettingsInfo, setApiKey } from './settings.ts';
+import { deleteSavedAsset, deleteSnapshot, listSavedAssets, listSnapshots, saveAsset, saveSnapshot } from './store.ts';
+import { keywordResearchWithFallback, trackContributorWithFallback } from './providers/router.ts';
+import type { ProgressEvent } from '../shared/types.ts';
+
+let mainWindow: BrowserWindow | null = null;
+
+function sendProgress(event: ProgressEvent): void {
+  mainWindow?.webContents.send('data:progress', event);
+}
+
+function createWindow(): void {
+  mainWindow = new BrowserWindow({
+    width: 1240,
+    height: 840,
+    minWidth: 860,
+    minHeight: 600,
+    title: 'StockPulseAI',
+    backgroundColor: '#0c1210',
+    webPreferences: {
+      preload: path.join(__dirname, '../preload/preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+
+  const devUrl = process.env.ELECTRON_DEV_URL;
+  if (devUrl) {
+    void mainWindow.loadURL(devUrl);
+  } else {
+    void mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'));
+  }
+}
+
+function registerIpc(): void {
+  ipcMain.handle('data:trackContributor', (_event, input) => trackContributorWithFallback(input, sendProgress));
+  ipcMain.handle('data:keywordResearch', (_event, input) => keywordResearchWithFallback(input, sendProgress));
+
+  ipcMain.handle('settings:get', () => getSettingsInfo());
+  ipcMain.handle('settings:setApiKey', (_event, key: string) => setApiKey(key));
+  ipcMain.handle('settings:clearApiKey', () => clearApiKey());
+
+  ipcMain.handle('store:listSnapshots', () => listSnapshots());
+  ipcMain.handle('store:saveSnapshot', (_event, snapshot) => saveSnapshot(snapshot));
+  ipcMain.handle('store:deleteSnapshot', (_event, id: string) => deleteSnapshot(id));
+  ipcMain.handle('store:listSavedAssets', () => listSavedAssets());
+  ipcMain.handle('store:saveAsset', (_event, asset) => saveAsset(asset));
+  ipcMain.handle('store:deleteSavedAsset', (_event, id: string) => deleteSavedAsset(id));
+
+  ipcMain.handle('shell:openExternal', (_event, url: string) => shell.openExternal(url));
+}
+
+app.whenReady().then(() => {
+  registerIpc();
+  createWindow();
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit();
+});
