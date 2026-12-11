@@ -31,6 +31,8 @@ Owner laptop constraints: i5-3210M (2c/4t), 8 GB RAM, Intel HD 4000, Windows 10,
 - `npx electron scripts/probe-ssr.cjs` — PASS in Electron Chromium: contributor 213628749 `nb_downloads` order 2236186922 → 2253352600 → 2253351908 → 2253351243 → 2239959866 (matches CSV/Apify order)
 - `npm run dist` — PASS: `release/win-unpacked/StockPulseAI.exe` (193 MB, unsigned, default Electron icon)
 - Packaged exe launched OK on this laptop (window opens, ~258 MB total working set across Electron processes)
+- Dark/Light theme toggle added (header right-side button, persisted in localStorage `stockpulseai-theme`, light tokens in theme.css `[data-theme="light"]`); rebuild + dist + relaunch verified 2026-12-11
+- Sidebar brand block: `Created by sarkerCode` line below `Adobe Stock intelligence` (verified in rebuilt exe)
 - NOT yet verified: clicking through the actual StockPulseAI GUI flows (owner manual test), keyword Video sub-scan endpoint, Apify fallback with a real token
 
 ## Current state
@@ -67,6 +69,7 @@ Owner laptop constraints: i5-3210M (2c/4t), 8 GB RAM, Intel HD 4000, Windows 10,
 1. `feat: StockPulseAI v1 — free Adobe contributor tracker + keyword research` (scaffold, theme/UI, providers, docs, tests — all verified above)
 2. `test: electron SSR probe for free search order` (scripts/probe-ssr.cjs + STATUS update)
 3. `docs: record dist build and launch verification in STATUS`
+4. `feat(theme): dark/light header toggle + created-by credit`
 
 ## How to run
 

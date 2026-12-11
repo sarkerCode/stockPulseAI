@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import ContributorTracker from './features/ContributorTracker.tsx';
 import KeywordResearch from './features/KeywordResearch.tsx';
 import SavedPage from './features/SavedPage.tsx';
@@ -13,9 +13,29 @@ const NAV: { id: Page; label: string }[] = [
   { id: 'settings', label: 'Settings' },
 ];
 
+type Theme = 'dark' | 'light';
+
+function initialTheme(): Theme {
+  try {
+    return window.localStorage.getItem('stockpulseai-theme') === 'light' ? 'light' : 'dark';
+  } catch {
+    return 'dark';
+  }
+}
+
 export default function App() {
   const [page, setPage] = useState<Page>('contributor');
+  const [theme, setTheme] = useState<Theme>(initialTheme);
   const [trackerSeed, setTrackerSeed] = useState<{ creatorId: string; nonce: number } | null>(null);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      window.localStorage.setItem('stockpulseai-theme', theme);
+    } catch {
+      // storage unavailable (rare) — theme still applies for this session
+    }
+  }, [theme]);
 
   const trackCreator = (creatorId: string) => {
     setTrackerSeed({ creatorId, nonce: Date.now() });
@@ -30,6 +50,7 @@ export default function App() {
           <div>
             <div className="brand-name">StockPulse<span>AI</span></div>
             <div className="brand-sub">Adobe Stock intelligence</div>
+            <div className="brand-sub">Created by sarkerCode</div>
           </div>
         </div>
         <div className="nav-label">Workspace</div>
@@ -50,12 +71,24 @@ export default function App() {
           API key fallback if needed.
         </div>
       </aside>
-      <main className="main">
-        {page === 'contributor' && <ContributorTracker seed={trackerSeed} />}
-        {page === 'keyword' && <KeywordResearch onTrackCreator={trackCreator} />}
-        {page === 'saved' && <SavedPage />}
-        {page === 'settings' && <SettingsPage />}
-      </main>
+      <div className="app-main-wrap">
+        <header className="topbar">
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm theme-toggle"
+            onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+            title="Toggle dark / light theme"
+          >
+            {theme === 'dark' ? 'Light mode' : 'Dark mode'}
+          </button>
+        </header>
+        <main className="main">
+          {page === 'contributor' && <ContributorTracker seed={trackerSeed} />}
+          {page === 'keyword' && <KeywordResearch onTrackCreator={trackCreator} />}
+          {page === 'saved' && <SavedPage />}
+          {page === 'settings' && <SettingsPage />}
+        </main>
+      </div>
     </div>
   );
 }
