@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BUYER_COUNTRIES, MONTH_NAMES } from '@shared/trends';
+import { BUYER_COUNTRIES, MONTH_NAMES, formatVolume, geoLabelFor } from '@shared/trends';
 import type { BestKeywordRow, NicheResult, ProgressEvent } from '@shared/types';
 
 interface Props {
@@ -7,6 +7,7 @@ interface Props {
 }
 
 type Mode = 'niche' | 'country' | 'month';
+type SortKey = 'rank' | 'interest' | 'trend' | 'opportunity' | 'volume';
 
 function Sparkline({ points, width = 260, height = 52 }: { points: { t: number; v: number }[]; width?: number; height?: number }) {
   if (points.length < 2) return <div className="muted small">No timeline data</div>;
@@ -20,6 +21,38 @@ function Sparkline({ points, width = 260, height = 52 }: { points: { t: number; 
     <svg className="sparkline" viewBox={`0 0 ${width} ${height}`} width={width} height={height} preserveAspectRatio="none" role="img" aria-label="Interest over time">
       <polyline points={coords} fill="none" stroke="var(--mint)" strokeWidth="2" />
     </svg>
+  );
+}
+
+function CountryPicker({ selected, onChange }: { selected: string[]; onChange: (geos: string[]) => void }) {
+  const allCodes = BUYER_COUNTRIES.map((c) => c.code);
+  const allSelected = selected.length >= allCodes.length;
+  const toggle = (code: string, checked: boolean) =>
+    onChange(checked ? [...selected, code] : selected.filter((g) => g !== code));
+  return (
+    <div className="panel" style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 14 }}>
+      <div className="row-between">
+        <b>Countries</b>
+        <span className="muted small">
+          {selected.length === 0 ? 'Worldwide' : selected.length === 1 ? BUYER_COUNTRIES.find((c) => c.code === selected[0])?.name : `${selected.length} selected`}
+        </span>
+      </div>
+      <label className="small" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <input type="checkbox" checked={allSelected} onChange={(e) => onChange(e.target.checked ? allCodes : ['US'])} />
+        <b>All buyer countries ({allCodes.length})</b>
+      </label>
+      <div className="search-row">
+        {BUYER_COUNTRIES.map((c) => (
+          <label key={c.code} className="small" style={{ display: 'flex', gap: 6, alignItems: 'center', minWidth: 132 }}>
+            <input type="checkbox" checked={selected.includes(c.code)} onChange={(e) => toggle(c.code, e.target.checked)} />
+            {c.name}
+          </label>
+        ))}
+      </div>
+      <div className="muted small">
+        All 15 selected = buyer interest averaged across those countries. One country = that country only. None = Worldwide.
+      </div>
+    </div>
   );
 }
 
@@ -38,21 +71,19 @@ function buildRowsCsv(rows: BestKeywordRow[]): string {
     const s = v == null ? '' : String(v);
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  const header = 'Rank,Keyword,InterestIndex,TrendDelta90Pct,RisingPct,Breakout,PeakMonth,TopCountry,AdobeSupply,AdobeTopDownloads,AdobeTotalTop10,Competition,Opportunity';
+  const header = 'Rank,Keyword,SearchVolume,VolumeKind,InterestIndex,TrendDelta90Pct,RisingPct,Breakout,PeakMonth,TopCountry,Opportunity';
   const lines = rows.map((r) =>
     [
       r.rank,
       esc(r.keyword),
+      r.searchVolume ?? '',
+      r.volumeKind ?? '',
       r.avgInterest ?? '',
       r.deltaPct90 ?? '',
       r.risingPct ?? '',
       r.breakout ? 'Breakout' : '',
       r.peakMonth ? MONTH_NAMES[r.peakMonth - 1] : '',
       esc(r.topCountry ?? ''),
-      r.adobe?.supply ?? '',
-      r.adobe?.topDownloads ?? '',
-      r.adobe?.totalDownloadsTop10 ?? '',
-      r.competition,
       r.opportunity ?? '',
     ].join(','),
   );
@@ -63,18 +94,17 @@ export default function NicheResearchPage({ onResearchKeyword }: Props) {
   const api = window.stockPulseAPI;
   const [mode, setMode] = useState<Mode>('niche');
   const [seed, setSeed] = useState('');
-  const [geo, setGeo] = useState('US');
-  const [timeframe, setTimeframe] = useState('today 12-m');
   const [geos, setGeos] = useState<string[]>(BUYER_COUNTRIES.map((c) => c.code));
+  const [timeframe, setTimeframe] = useState('today 12-m');
   const [month, setMonth] = useState(new Date().getUTCMonth() + 1);
-  const [monthGeo, setMonthGeo] = useState('US');
-  const [enrichAdobe, setEnrichAdobe] = useState(true);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<NicheResult | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [progress, setProgress] = useState<ProgressEvent[]>([]);
+  const [sortKey, setSortKey] = useState<SortKey>('rank');
+  const [sortAsc, setSortAsc] = useState(false);
 
   useEffect(() => {
     if (!api) return;
@@ -96,6 +126,30 @@ export default function NicheResearchPage({ onResearchKeyword }: Props) {
     [result, selected],
   );
 
+  const sortedRows = useMemo(() => {
+    if (!result) return [];
+    const rows = [...result.rows];
+    if (sortKey === 'rank') return rows;
+    const val = (r: BestKeywordRow) =>
+      sortKey === 'interest'
+        ? (r.avgInterest ?? -Infinity)
+        : sortKey === 'trend'
+          ? (r.deltaPct90 ?? -Infinity)
+          : sortKey === 'volume'
+            ? (r.searchVolume ?? -Infinity)
+            : (r.opportunity ?? -Infinity);
+    rows.sort((a, b) => (sortAsc ? val(a) - val(b) : val(b) - val(a)));
+    return rows;
+  }, [result, sortKey, sortAsc]);
+
+  const toggleSort = (key: SortKey) => {
+    if (sortKey === key) setSortAsc((v) => !v);
+    else {
+      setSortKey(key);
+      setSortAsc(false);
+    }
+  };
+
   const run = async () => {
     if (!api) {
       setError('Open this app in Electron (npm run dev) — browser preview has no data providers.');
@@ -106,16 +160,16 @@ export default function NicheResearchPage({ onResearchKeyword }: Props) {
     setNotice(null);
     setProgress([]);
     setSelected(null);
+    setSortKey('rank');
     try {
       let data: NicheResult;
       if (mode === 'niche') {
         if (!seed.trim()) throw new Error('Type a seed keyword first (e.g. valentine’s day).');
-        data = await api.nicheScan({ seed: seed.trim(), geo, timeframe, enrichAdobe });
+        data = await api.nicheScan({ seed: seed.trim(), geos, timeframe });
       } else if (mode === 'country') {
-        if (geos.length === 0) throw new Error('Pick at least one country.');
-        data = await api.countryTrends({ geos, enrichAdobe });
+        data = await api.countryTrends({ geos: geos.length ? geos : ['US'] });
       } else {
-        data = await api.monthTrends({ month, geo: monthGeo, enrichAdobe });
+        data = await api.monthTrends({ month, geos });
       }
       setResult(data);
       if (data.rows[0]) setSelected(data.rows[0].keyword);
@@ -134,7 +188,7 @@ export default function NicheResearchPage({ onResearchKeyword }: Props) {
       label: `Niche: ${result.label}`,
       source: result.source === 'apify' ? 'apify' : 'free',
       assets: [],
-      totalDownloads: result.rows.reduce((s, r) => s + (r.adobe?.totalDownloadsTop10 ?? 0), 0),
+      totalDownloads: 0,
       nicheRows: result.rows,
     });
     setNotice('Best-50 list saved. Open the Saved page to view it.');
@@ -151,13 +205,21 @@ export default function NicheResearchPage({ onResearchKeyword }: Props) {
     : '';
 
   const oppClass = (n: number | null) => (n == null ? '' : n >= 70 ? 'opp-high' : n >= 45 ? 'opp-med' : 'opp-low');
+  const geoNames = useMemo(() => new Map(BUYER_COUNTRIES.map((c) => [c.code, c.name])), []);
+  const interestHeader = result ? `Interest (${result.geoLabel})` : 'Interest';
+
+  const sortHeader = (label: string, key: SortKey) => (
+    <button type="button" className="th-sort" onClick={() => toggleSort(key)}>
+      {label} {sortKey === key ? (sortAsc ? '▲' : '▼') : ''}
+    </button>
+  );
 
   return (
     <section>
       <h1 className="page-title">Niche Research</h1>
       <p className="page-sub">
-        Three separate researches — a niche, a country, or a month. Google interest is a relative index (0–100), not absolute volume;
-        the Adobe block adds real supply + download demand. Provider order: official Google API (if key set) → Apify → SerpApi → free direct.
+        Three separate researches — a niche, a country, or a month. Google interest is a relative index (0–100), not absolute volume.
+        Provider order: official Google API (if key set) → Apify → SerpApi → free direct.
       </p>
 
       <div className="search-row" style={{ marginBottom: 14 }}>
@@ -168,15 +230,18 @@ export default function NicheResearchPage({ onResearchKeyword }: Props) {
             ['month', 'Month'],
           ] as [Mode, string][]
         ).map(([value, text]) => (
-          <button key={value} type="button" className={`btn btn-sm ${mode === value ? 'btn-amber' : 'btn-ghost'}`} onClick={() => setMode(value)}>
+          <button key={value} type="button" className={`btn btn-sm ${mode === value ? 'btn-amber' : 'btn-ghost'}`} disabled={loading} onClick={() => setMode(value)}>
             {text}
           </button>
         ))}
-        <label className="small" style={{ display: 'flex', gap: 7, alignItems: 'center', marginLeft: 8 }}>
-          <input type="checkbox" checked={enrichAdobe} onChange={(e) => setEnrichAdobe(e.target.checked)} />
-          Adobe competition analysis (top 20)
-        </label>
+        {loading ? (
+          <button type="button" className="btn btn-sm btn-ghost" onClick={() => void api?.cancelNicheScan()}>
+            Cancel scan
+          </button>
+        ) : null}
       </div>
+
+      <CountryPicker selected={geos} onChange={setGeos} />
 
       {mode === 'niche' ? (
         <form
@@ -192,15 +257,6 @@ export default function NicheResearchPage({ onResearchKeyword }: Props) {
               <input id="niche-seed" className="input" placeholder="e.g. valentine's day" value={seed} onChange={(e) => setSeed(e.target.value)} />
             </div>
             <div className="field">
-              <label htmlFor="niche-geo">Country</label>
-              <select id="niche-geo" className="select" value={geo} onChange={(e) => setGeo(e.target.value)}>
-                <option value="">Worldwide</option>
-                {BUYER_COUNTRIES.map((c) => (
-                  <option key={c.code} value={c.code}>{c.name}</option>
-                ))}
-              </select>
-            </div>
-            <div className="field">
               <label htmlFor="niche-tf">Time range</label>
               <select id="niche-tf" className="select" value={timeframe} onChange={(e) => setTimeframe(e.target.value)}>
                 <option value="today 3-m">Last 3 months</option>
@@ -210,44 +266,18 @@ export default function NicheResearchPage({ onResearchKeyword }: Props) {
             </div>
             <button type="submit" className="btn btn-primary" disabled={loading}>{loading ? 'Searching…' : 'Search'}</button>
           </div>
-          <div className="muted small">Expands the seed into related top + rising queries, scores them against Adobe supply/demand, and ranks the best opportunities.</div>
+          <div className="muted small">Expands the seed into related top + rising queries and ranks the best opportunities for {geoLabelFor(geos, geoNames).toLowerCase()}.</div>
         </form>
       ) : null}
 
       {mode === 'country' ? (
-        <form
-          className="panel search-panel"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void run();
-          }}
-        >
-          <div className="muted small">Pick countries — see what is trending there right now. All buyer countries are selected by default.</div>
-          <label className="small" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <input
-              type="checkbox"
-              checked={geos.length === BUYER_COUNTRIES.length}
-              onChange={(e) => setGeos(e.target.checked ? BUYER_COUNTRIES.map((c) => c.code) : ['US'])}
-            />
-            <b>All buyer countries ({BUYER_COUNTRIES.length})</b>
-          </label>
-          <div className="search-row">
-            {BUYER_COUNTRIES.map((c) => (
-              <label key={c.code} className="small" style={{ display: 'flex', gap: 6, alignItems: 'center', minWidth: 130 }}>
-                <input
-                  type="checkbox"
-                  checked={geos.includes(c.code)}
-                  onChange={(e) => setGeos((prev) => (e.target.checked ? [...prev, c.code] : prev.filter((g) => g !== c.code)))}
-                />
-                {c.name}
-              </label>
-            ))}
-          </div>
+        <div className="panel search-panel">
+          <div className="muted small">Pick countries above — see what is trending there right now. All buyer countries are selected by default.</div>
           <div>
-            <button type="submit" className="btn btn-primary" disabled={loading}>{loading ? 'Searching…' : 'Search'}</button>
+            <button type="button" className="btn btn-primary" disabled={loading} onClick={() => void run()}>{loading ? 'Searching…' : 'Search'}</button>
           </div>
           <div className="muted small">Trending searches come from Google Trends (free). Click Research this on any trend to check it on Adobe Stock.</div>
-        </form>
+        </div>
       ) : null}
 
       {mode === 'month' ? (
@@ -267,18 +297,9 @@ export default function NicheResearchPage({ onResearchKeyword }: Props) {
                 ))}
               </select>
             </div>
-            <div className="field">
-              <label htmlFor="month-geo">Country</label>
-              <select id="month-geo" className="select" value={monthGeo} onChange={(e) => setMonthGeo(e.target.value)}>
-                <option value="">Worldwide</option>
-                {BUYER_COUNTRIES.map((c) => (
-                  <option key={c.code} value={c.code}>{c.name}</option>
-                ))}
-              </select>
-            </div>
             <button type="submit" className="btn btn-primary" disabled={loading}>{loading ? 'Searching…' : 'Search'}</button>
           </div>
-          <div className="muted small">Shows the seasonal keywords for the month, ranked by Google search interest in that month (5-year data), with top searching countries for the top keywords.</div>
+          <div className="muted small">Shows the seasonal keywords for the month ({geoLabelFor(geos, geoNames).toLowerCase()}), ranked by Google search interest in that month (5-year data).</div>
         </form>
       ) : null}
 
@@ -306,7 +327,8 @@ export default function NicheResearchPage({ onResearchKeyword }: Props) {
             <div>
               <h2>{result.label}</h2>
               <div className="muted small">
-                {result.rows.length} keyword(s) · source: {sourceLabel} · {Math.round(result.tookMs / 1000)}s · Interest is a relative 0–100 index, not absolute search volume.
+                {result.rows.length} keyword(s) · {result.geoLabel} · source: {sourceLabel} · {Math.round(result.tookMs / 1000)}s · Interest is a relative
+                0–100 index, not absolute search volume.
               </div>
             </div>
             <div className="row-between">
@@ -317,23 +339,37 @@ export default function NicheResearchPage({ onResearchKeyword }: Props) {
             </div>
           </div>
 
+          <div className="muted small" style={{ margin: '8px 0' }}>
+            Search volume: RSS traffic bucket where available (e.g. 500K+), otherwise a rough monthly estimate (~) from relative interest × country size — Google Trends publishes no absolute volume.
+          </div>
           {result.rows.length === 0 ? (
             <div className="empty mt">No keywords found for this research. Try a broader seed or another country.</div>
           ) : (
             <>
               <div className="panel" style={{ overflowX: 'auto', padding: 0 }}>
-                <table className="data-table">
+                <table className="data-table metrics-table">
                   <thead>
                     <tr>
-                      <th>#</th><th>Keyword</th><th>Interest</th><th>Trend 90d</th><th>Rising</th>
-                      <th>Peak</th><th>Top country</th><th>Adobe supply</th><th>Top downloads</th><th>Competition</th><th>Opportunity</th><th></th>
+                      <th>#</th>
+                      <th>Keyword</th>
+                      <th>{sortHeader('Search vol.', 'volume')}</th>
+                      <th>{sortHeader(interestHeader, 'interest')}</th>
+                      <th>{sortHeader('Trend 90d', 'trend')}</th>
+                      <th>Rising</th>
+                      <th>Peak</th>
+                      <th>Top country</th>
+                      <th>{sortHeader('Opportunity', 'opportunity')}</th>
+                      <th></th>
                     </tr>
                   </thead>
                   <tbody>
-                    {result.rows.map((r) => (
+                    {sortedRows.map((r) => (
                       <tr key={r.keyword} className={selectedRow?.keyword === r.keyword ? 'row-selected' : ''} onClick={() => setSelected(r.keyword)}>
                         <td>{r.rank}</td>
                         <td className="kw-cell">{r.keyword}</td>
+                        <td title={r.volumeKind === 'rss-traffic' ? 'Google RSS traffic bucket' : 'Rough monthly estimate from relative interest × geo size (Trends has no absolute volume)'}>
+                          {formatVolume(r.searchVolume, r.volumeKind)}
+                        </td>
                         <td>{r.avgInterest != null ? Math.round(r.avgInterest * 10) / 10 : '—'}</td>
                         <td style={{ color: (r.deltaPct90 ?? 0) >= 0 ? 'var(--mint)' : 'var(--danger)' }}>
                           {r.deltaPct90 != null ? `${r.deltaPct90 > 0 ? '+' : ''}${r.deltaPct90}%` : '—'}
@@ -343,15 +379,6 @@ export default function NicheResearchPage({ onResearchKeyword }: Props) {
                         </td>
                         <td>{r.peakMonth ? MONTH_NAMES[r.peakMonth - 1].slice(0, 3) : '—'}</td>
                         <td>{r.topCountry ?? '—'}</td>
-                        <td>{r.adobe ? (r.adobe.supply != null ? r.adobe.supply.toLocaleString() : '—') : '—'}</td>
-                        <td>{r.adobe?.topDownloads != null ? r.adobe.topDownloads.toLocaleString() : '—'}</td>
-                        <td>
-                          {r.adobe ? (
-                            <span className={`pill ${r.competition === 'low' ? 'nonai' : r.competition === 'high' ? 'ai' : ''}`}>{r.competition}</span>
-                          ) : (
-                            '—'
-                          )}
-                        </td>
                         <td>
                           {r.opportunity != null ? <span className={`opp-badge ${oppClass(r.opportunity)}`}>{r.opportunity}</span> : '—'}
                         </td>
@@ -382,29 +409,28 @@ export default function NicheResearchPage({ onResearchKeyword }: Props) {
                   <div className="search-row mt" style={{ alignItems: 'flex-start' }}>
                     <div>
                       <Sparkline points={selectedRow.points} />
-                      <div className="muted small">Interest over time (relative index)</div>
+                      <div className="muted small">Interest over time ({result.geoLabel}, relative index)</div>
                     </div>
                     <div className="stats-row" style={{ flex: 1, margin: 0 }}>
                       <div className="stat-card"><div className="stat-num">{selectedRow.avgInterest != null ? Math.round(selectedRow.avgInterest) : '—'}</div><div className="stat-label">Avg interest</div></div>
                       <div className="stat-card"><div className="stat-num">{selectedRow.deltaPct90 != null ? `${selectedRow.deltaPct90 > 0 ? '+' : ''}${selectedRow.deltaPct90}%` : '—'}</div><div className="stat-label">Trend (90d)</div></div>
-                      <div className="stat-card"><div className="stat-num">{selectedRow.adobe?.supply?.toLocaleString() ?? '—'}</div><div className="stat-label">Adobe supply</div></div>
-                      <div className="stat-card"><div className="stat-num">{selectedRow.adobe?.topDownloads?.toLocaleString() ?? '—'}</div><div className="stat-label">Top Adobe downloads</div></div>
+                      <div className="stat-card"><div className="stat-num">{selectedRow.breakout ? 'Breakout' : selectedRow.risingPct != null ? `+${Math.round(selectedRow.risingPct)}%` : '—'}</div><div className="stat-label">Rising</div></div>
+                      <div className="stat-card"><div className="stat-num">{selectedRow.topCountry ?? '—'}</div><div className="stat-label">Top country</div></div>
+                      <div className="stat-card"><div className="stat-num">{formatVolume(selectedRow.searchVolume, selectedRow.volumeKind)}</div><div className="stat-label">Search volume /mo</div></div>
                     </div>
                   </div>
 
                   {selectedRow.opportunityParts ? (
                     <div className="mt">
-                      <b>Competition analysis</b>
+                      <b>Opportunity breakdown</b>
                       <div className="muted small" style={{ marginBottom: 8 }}>
-                        Opportunity = interest + trend + rising + Adobe demand − supply penalty. Higher supply = harder niche.
+                        Google-only score: interest + trend momentum + rising signal (percentiles among this result set). Use “Research this” to check Adobe supply/demand for the keyword.
                       </div>
                       {(
                         [
                           ['Google interest', selectedRow.opportunityParts.interest],
                           ['Trend momentum', selectedRow.opportunityParts.trend],
                           ['Rising signal', selectedRow.opportunityParts.rising],
-                          ['Adobe demand', selectedRow.opportunityParts.demand],
-                          ['Supply penalty', selectedRow.opportunityParts.supplyPenalty],
                         ] as [string, number][]
                       ).map(([label, value]) => (
                         <div className="bar-row" key={label}>
@@ -413,17 +439,6 @@ export default function NicheResearchPage({ onResearchKeyword }: Props) {
                           <b>{value}</b>
                         </div>
                       ))}
-                      {selectedRow.adobe ? (
-                        <div className="muted small mt" style={{ lineHeight: 1.7 }}>
-                          Adobe: supply {selectedRow.adobe.supply?.toLocaleString() ?? '—'} assets · top-10 downloads total{' '}
-                          {selectedRow.adobe.totalDownloadsTop10?.toLocaleString() ?? '—'} · top creator share{' '}
-                          {selectedRow.adobe.topCreatorShare != null ? `${Math.round(selectedRow.adobe.topCreatorShare * 100)}%` : '—'} · top category{' '}
-                          {selectedRow.adobe.topCategory ?? '—'} · AI share in top 10{' '}
-                          {selectedRow.adobe.aiShare != null ? `${Math.round(selectedRow.adobe.aiShare * 100)}%` : '—'}
-                        </div>
-                      ) : (
-                        <div className="muted small mt">Adobe competition not loaded for this keyword (only top 20 get enrichment; re-run with fewer candidates or check via Research this).</div>
-                      )}
                     </div>
                   ) : null}
                 </div>
@@ -434,7 +449,7 @@ export default function NicheResearchPage({ onResearchKeyword }: Props) {
       ) : (
         !loading && (
           <div className="empty mt">
-            No research yet. Try Niche <b>valentine's day</b>, Country with United States selected, or Month <b>February</b>.
+            No research yet. Try Niche <b>valentine's day</b> with all buyer countries selected, or Month <b>February</b>.
           </div>
         )
       )}

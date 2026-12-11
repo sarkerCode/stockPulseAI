@@ -1,7 +1,7 @@
 import { app, BrowserWindow, ipcMain, shell } from 'electron';
 import path from 'node:path';
 import { clearApiKey, clearGoogleKey, clearSerpApiKey, getSettingsInfo, setApiKey, setGoogleKey, setSerpApiKey } from './settings.ts';
-import { countryTrends, monthTrends, nicheScan } from './niche.ts';
+import { cancelNicheScan, countryTrends, monthTrends, nicheScan } from './niche.ts';
 import {
   addProfile,
   deleteProfile,
@@ -58,6 +58,7 @@ function registerIpc(): void {
   ipcMain.handle('settings:setSerpApiKey', (_event, key: string) => setSerpApiKey(key));
   ipcMain.handle('settings:clearSerpApiKey', () => clearSerpApiKey());
 
+  ipcMain.handle('niche:cancel', () => cancelNicheScan());
   ipcMain.handle('niche:scanNiche', (_event, input) => nicheScan(input, sendProgress));
   ipcMain.handle('niche:countryTrends', (_event, input) => countryTrends(input, sendProgress));
   ipcMain.handle('niche:monthTrends', (_event, input) => monthTrends(input, sendProgress));

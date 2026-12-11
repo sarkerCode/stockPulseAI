@@ -201,6 +201,8 @@ a { color: var(--mint); }
 .data-table tbody tr:hover { background: var(--surface-2); }
 .data-table tbody tr.row-selected { background: var(--surface-3); }
 .data-table .kw-cell { font-weight: 700; white-space: normal; min-width: 170px; }
+.th-sort { background: none; border: none; color: inherit; font: inherit; text-transform: inherit; letter-spacing: inherit; cursor: pointer; padding: 0; }
+.th-sort:hover { color: var(--text); }
 .opp-badge { border-radius: 8px; padding: 3px 9px; font-weight: 800; font-size: 12px; border: 1px solid var(--border-strong); }
 .opp-high { color: #06231b; background: var(--mint); border-color: transparent; }
 .opp-med { color: var(--amber); border-color: var(--amber-dim); }

@@ -70,7 +70,7 @@ export default function SettingsPage() {
     try {
       setInfo(await api.setSerpApiKey(serpKeyInput.trim()));
       setSerpKeyInput('');
-      setNotice('SerpApi key saved. Niche Research can now use SerpApi (free tier: 100 searches/month) when free direct Trends fails.');
+      setNotice('SerpApi key saved. Niche Research can now use SerpApi (free tier: 250 searches/month) when free direct Trends fails.');
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -195,7 +195,7 @@ export default function SettingsPage() {
         </div>
         <div className="muted small" style={{ lineHeight: 1.6 }}>
           Separate key from Apify — a SerpApi key will not work in the Apify field above, and vice versa. SerpApi's free tier gives
-          100 Google Trends searches/month with clean JSON and no rate-limit blocks from your IP. In Niche Research it runs after the
+          250 Google Trends searches/month with clean JSON and no rate-limit blocks from your IP. In Niche Research it runs after the
           free direct path and before Apify. Results are cached 24h locally, so repeat scans don't burn quota.
         </div>
         <div className="field">
@@ -219,7 +219,7 @@ export default function SettingsPage() {
               Remove SerpApi key
             </button>
           </div>
-          <span className="muted small">100 free searches/month</span>
+          <span className="muted small">250 free searches/month</span>
         </div>
       </div>
     </section>

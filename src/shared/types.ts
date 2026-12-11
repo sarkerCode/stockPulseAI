@@ -73,6 +73,7 @@ export interface SettingsInfo {
 }
 
 export type TrendSource = 'official' | 'direct' | 'serpapi' | 'apify';
+export type TrendProviderName = TrendSource;
 
 export interface TrendPoint {
   date: string; // ISO date yyyy-mm-dd
@@ -125,6 +126,8 @@ export interface AdobeCompetition {
 export interface BestKeywordRow {
   rank: number;
   keyword: string;
+  searchVolume: number | null; // monthly approx: RSS traffic bucket, or rough estimate from relative interest (see volumeKind)
+  volumeKind: 'rss-traffic' | 'estimate' | null;
   avgInterest: number | null;
   deltaPct90: number | null;
   risingPct: number | null;
@@ -140,26 +143,24 @@ export interface BestKeywordRow {
 
 export interface NicheScanInput {
   seed: string;
-  geo: string; // '' = worldwide, else ISO code e.g. US
+  geos: string[]; // [] = worldwide, [code] = single country, [>=2 codes] = buyer-mean across selected
   timeframe: string; // today 3-m | today 12-m | today 5-y ...
-  enrichAdobe: boolean;
 }
 
 export interface CountryScanInput {
   geos: string[];
-  enrichAdobe: boolean;
 }
 
 export interface MonthScanInput {
   month: number; // 1-12
-  geo: string;
-  enrichAdobe: boolean;
+  geos: string[];
 }
 
 export interface NicheResult {
   mode: 'niche' | 'country' | 'month';
   source: TrendSource;
   label: string;
+  geoLabel: string;
   rows: BestKeywordRow[];
   warnings: string[];
   tookMs: number;
@@ -260,6 +261,7 @@ export interface StockPulseAPI {
   clearGoogleKey: () => Promise<SettingsInfo>;
   setSerpApiKey: (key: string) => Promise<SettingsInfo>;
   clearSerpApiKey: () => Promise<SettingsInfo>;
+  cancelNicheScan: () => Promise<void>;
   nicheScan: (input: NicheScanInput) => Promise<NicheResult>;
   countryTrends: (input: CountryScanInput) => Promise<NicheResult>;
   monthTrends: (input: MonthScanInput) => Promise<NicheResult>;

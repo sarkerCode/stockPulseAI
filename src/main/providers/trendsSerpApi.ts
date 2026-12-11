@@ -3,7 +3,7 @@ import type { ProgressEvent, TermTrend } from '../../shared/types.ts';
 
 type ProgressFn = (event: ProgressEvent) => void;
 
-// SerpApi Google Trends provider (user's own SerpApi key, free tier = 100 searches/month).
+// SerpApi Google Trends provider (user's own SerpApi key, free tier = 250 searches/month).
 // NOTE: a SerpApi key does NOT work in the Apify field and vice versa — separate keys/settings.
 // Docs: https://serpapi.com/google-trends-api — data_type TIMESERIES (compare ≤5 terms),
 // GEO_MAP (multi-term compared breakdown), GEO_MAP_0 (single), RELATED_QUERIES (single only).

@@ -56,7 +56,8 @@ Owner laptop constraints: i5-3210M (2c/4t), 8 GB RAM, Intel HD 4000, Windows 10,
 - [x] Saved page (snapshots + saved assets)
 - [x] Profile Audit backend: rule engine (`shared/audit.ts`, 14 tests), profiles + portfolio cache store, scan IPC with cache / fresh / new-files-only semantics
 - [x] Profile Audit UI: profiles panel (add/delete, all-AI flag), scan one/all, report header + grade badge + stat cards, top keywords, filters (All/Problems/No AI mark/Downloaded), grouped guideline findings, audit file cards, files+issues CSVs, save report snapshot. Both themes supported, header toggle unchanged.
-- [x] Niche Research: Niche/Country/Month tabs, Best-50 opportunity scoring (Google interest+trend+rising vs Adobe supply/demand), competition detail, sparkline, CSV + save list, "Research this" deep-link to Keyword Research. Provider chain (owner-decided): **official Google alpha (user key, ready) → Apify (expired credit falls through) → SerpApi (separate key field) → free direct widget flow → cache.** Direct flow currently 429-limited on this IP (verified), so keyed paths are the reliable ones until Google cools down or alpha access lands.
+- [x] Niche Research: Niche/Country/Month tabs, Best-50 opportunity scoring, competition detail, sparkline, CSV + save list, "Research this" deep-link to Keyword Research. Provider chain (owner-decided): **official Google alpha (user key, ready) → Apify (expired credit falls through) → SerpApi (separate key field, 250 free searches/month) → free direct widget flow → cache.** Direct flow currently 429-limited on this IP (verified), so keyed paths are the reliable ones until Google cools down or alpha access lands.
+- [x] Niche speed fix (2026-12-12): Apify candidate batches now run as ONE multi-line run, provider failures memoized per scan, sticky preferred provider, direct fetches timed out at 25s, cooperative Cancel button. Adobe enrichment **removed from Niche Research** (owner decision) — it serially scanned 20 keywords × 4 types and caused the 30-minute hangs. Shared multi-country picker across modes (all-15 buyer-mean / single-country / worldwide) and a **Search volume column** next to keyword (RSS traffic bucket where available, otherwise labelled rough estimate — Trends has no absolute volume).
 
 ## Not done / next steps
 
@@ -86,6 +87,7 @@ Owner laptop constraints: i5-3210M (2c/4t), 8 GB RAM, Intel HD 4000, Windows 10,
 9. `feat(niche): trends providers (official-ready, free direct, apify) + scoring`
 10. `feat(niche): niche research page UI + SerpApi provider and key field`
 11. `fix(niche): provider order official -> apify -> serpapi -> free direct`
+12. `fix(niche): fast scans (single apify run, no adobe enrichment, cancel), shared countries, volume column, serpapi 250`
 
 ## How to run
 

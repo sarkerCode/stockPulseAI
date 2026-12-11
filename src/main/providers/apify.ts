@@ -200,3 +200,50 @@ export async function trendsApify(
   }
   return results.flatMap(mapApifyTrendItem);
 }
+
+// Multi-line variant: ONE Apify run for many comparison lines (much faster than per-batch runs).
+// Returns a map from line key (terms joined with ', ') to that line's TermTrend[].
+export async function trendsApifyLines(
+  lines: string[][],
+  geo: string,
+  timeframe: string,
+  token: string,
+  progress: ProgressFn,
+): Promise<Map<string, TermTrend[]>> {
+  const searchTerms = lines.map((terms) => terms.join(', '));
+  let items: Record<string, unknown>[];
+  try {
+    items = await runActorItems(
+      TRENDS_ACTOR_ID,
+      {
+        searchTerms,
+        geo,
+        timeframe,
+        gprop: 'web',
+        category: 0,
+        language: 'en-US',
+        includeInterestOverTime: true,
+        includeInterestByRegion: true,
+        includeRelatedQueries: true,
+        includeRelatedTopics: false,
+        regionResolution: 'AUTO',
+      },
+      token,
+      progress,
+      'apify-trends',
+    );
+  } catch (err) {
+    throw new Error(`Apify Trends provider failed: ${errMsg(err)}`);
+  }
+  const out = new Map<string, TermTrend[]>();
+  for (const item of items) {
+    if (item.type !== 'result') continue;
+    const input = String(item.input ?? '');
+    out.set(input, mapApifyTrendItem(item));
+  }
+  if (out.size === 0) {
+    const rateLimited = items.some((i) => String(i.type ?? '').toUpperCase().includes('RATE_LIMITED'));
+    throw new Error(rateLimited ? 'Apify Trends actor was rate-limited by Google (not charged). Try again later.' : 'Apify Trends actor returned no results.');
+  }
+  return out;
+}

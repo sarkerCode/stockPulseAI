@@ -43,6 +43,54 @@ export const SEASONAL_KEYWORDS: Record<number, string[]> = {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+// Mean interest across selected country codes from a term's region breakdown.
+// Region codes may be sub-regions ('US-CA') — a code matches its country prefix.
+export function buyerMeanInterest(
+  regions: { code: string; name: string; value: number }[],
+  geos: string[],
+): { mean: number | null; topName: string | null } {
+  if (geos.length === 0 || regions.length === 0) return { mean: null, topName: null };
+  const selected = regions.filter((r) => geos.some((g) => r.code === g || r.code.startsWith(`${g}-`)));
+  if (selected.length === 0) return { mean: null, topName: null };
+  const sorted = [...selected].sort((a, b) => b.value - a.value);
+  return { mean: selected.reduce((s, r) => s + r.value, 0) / selected.length, topName: sorted[0].name };
+}
+
+export function geoLabelFor(geos: string[], countryNames: Map<string, string>): string {
+  if (geos.length === 0) return 'Worldwide';
+  if (geos.length === 1) return countryNames.get(geos[0]) ?? geos[0];
+  const names = geos.map((g) => countryNames.get(g) ?? g);
+  return geos.length >= 15 ? `All ${geos.length} buyer countries` : names.slice(0, 3).join(', ') + (names.length > 3 ? ` +${names.length - 3} more` : '');
+}
+
+// Rough monthly-search anchor volumes for a term at interest=100, by country (order-of-magnitude only).
+// Google Trends publishes no absolute volume; estimates are labelled "~" in the UI.
+const GEO_BASE_VOLUME: Record<string, number> = {
+  US: 10_000_000, IN: 8_000_000, BR: 5_000_000, JP: 4_000_000, DE: 3_000_000, GB: 2_500_000,
+  FR: 2_500_000, MX: 2_000_000, BD: 2_000_000, KR: 1_500_000, CA: 1_500_000, AU: 1_200_000,
+  ES: 1_500_000, IT: 1_500_000, NL: 800_000,
+};
+const WORLDWIDE_BASE_VOLUME = 25_000_000;
+
+export function estimateSearchVolume(avgInterest: number | null, geos: string[]): number | null {
+  if (avgInterest == null || avgInterest <= 0) return null;
+  let base: number;
+  if (geos.length === 0) base = WORLDWIDE_BASE_VOLUME;
+  else if (geos.length === 1) base = GEO_BASE_VOLUME[geos[0]] ?? 1_000_000;
+  else base = Math.min(WORLDWIDE_BASE_VOLUME, geos.reduce((s, g) => s + (GEO_BASE_VOLUME[g] ?? 1_000_000), 0));
+  return Math.round((avgInterest / 100) * base);
+}
+
+export function formatVolume(n: number | null, kind: 'rss-traffic' | 'estimate' | null | undefined): string {
+  if (n == null) return '—';
+  const fmt = (v: number): string => {
+    if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+    if (v >= 1_000) return `${Math.round(v / 1_000)}K`;
+    return String(v);
+  };
+  return kind === 'rss-traffic' ? `${fmt(n)}+` : `~${fmt(n)}`;
+}
+
 export function clamp01to100(n: number): number {
   return Math.max(0, Math.min(100, n));
 }

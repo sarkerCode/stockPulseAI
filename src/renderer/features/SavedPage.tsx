@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { formatVolume } from '@shared/trends';
 import type { Asset, Snapshot } from '@shared/types';
 import AssetCard from '../components/AssetCard.tsx';
 
@@ -99,17 +100,18 @@ export default function SavedPage() {
             <div className="panel" style={{ overflowX: 'auto', padding: 0, marginTop: 12 }}>
               <table className="data-table">
                 <thead>
-                  <tr><th>#</th><th>Keyword</th><th>Interest</th><th>Trend 90d</th><th>Adobe supply</th><th>Competition</th><th>Opportunity</th></tr>
+                  <tr><th>#</th><th>Keyword</th><th>Search vol.</th><th>Interest</th><th>Trend 90d</th><th>Peak</th><th>Top country</th><th>Opportunity</th></tr>
                 </thead>
                 <tbody>
                   {active.nicheRows.map((r) => (
                     <tr key={r.keyword}>
                       <td>{r.rank}</td>
                       <td className="kw-cell">{r.keyword}</td>
+                      <td>{formatVolume(r.searchVolume, r.volumeKind)}</td>
                       <td>{r.avgInterest != null ? Math.round(r.avgInterest) : '—'}</td>
                       <td>{r.deltaPct90 != null ? `${r.deltaPct90}%` : '—'}</td>
-                      <td>{r.adobe?.supply != null ? r.adobe.supply.toLocaleString() : '—'}</td>
-                      <td>{r.competition}</td>
+                      <td>{r.peakMonth ?? '—'}</td>
+                      <td>{r.topCountry ?? '—'}</td>
                       <td>{r.opportunity ?? '—'}</td>
                     </tr>
                   ))}

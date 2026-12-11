@@ -78,9 +78,10 @@ export class TrendsSession {
       const geo = ${JSON.stringify(geo)};
       const timeframe = ${JSON.stringify(timeframe)};
       const strip = (t) => (t.startsWith(')]') ? t.slice(t.indexOf('\\n') + 1) : t);
+      const ft = (u) => fetch(u, { signal: (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) ? AbortSignal.timeout(25000) : undefined });
       const out = { statuses: {} };
       try {
-        const ep = await fetch('https://trends.google.com/trends/explore?hl=en-US&tz=-60');
+        const ep = await ft('https://trends.google.com/trends/explore?hl=en-US&tz=-60');
         out.statuses.explore = ep.status;
         const html = await ep.text();
         if (ep.status === 429 || html.toLowerCase().includes('too many requests')) {
@@ -92,7 +93,7 @@ export class TrendsSession {
         const token = [m1, m2, m3].map((m) => (m ? m[1] : null)).find((t) => t && t !== 'xsrfToken');
         if (!token) return { error: 'Trends token not found (Google may be blocking this connection). Try again later or set an API key.' };
         const req = { comparisonItem: terms.map((keyword) => ({ keyword, geo, time: timeframe })), category: 0, property: '' };
-        const wr = await fetch('https://trends.google.com/trends/api/explore?hl=en-US&tz=-60&req=' + encodeURIComponent(JSON.stringify(req)) + '&token=' + encodeURIComponent(token));
+        const wr = await ft('https://trends.google.com/trends/api/explore?hl=en-US&tz=-60&req=' + encodeURIComponent(JSON.stringify(req)) + '&token=' + encodeURIComponent(token));
         out.statuses.widgets = wr.status;
         if (!wr.ok) return { error: 'Trends widgets HTTP ' + wr.status };
         const widgets = JSON.parse(strip(await wr.text())).widgets || [];
@@ -100,7 +101,7 @@ export class TrendsSession {
           const w = widgets.find((x) => x.id === id);
           if (!w) return null;
           try {
-            const r = await fetch('https://trends.google.com/trends/api/widgetdata/' + path + '?hl=en-US&tz=-60&req=' + encodeURIComponent(JSON.stringify(w.request)) + '&token=' + encodeURIComponent(w.token));
+            const r = await ft('https://trends.google.com/trends/api/widgetdata/' + path + '?hl=en-US&tz=-60&req=' + encodeURIComponent(JSON.stringify(w.request)) + '&token=' + encodeURIComponent(w.token));
             out.statuses[id] = r.status;
             if (!r.ok) return null;
             return JSON.parse(strip(await r.text()));

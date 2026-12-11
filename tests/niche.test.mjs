@@ -3,7 +3,11 @@ import assert from 'node:assert/strict';
 import {
   BUYER_COUNTRIES,
   SEASONAL_KEYWORDS,
+  buyerMeanInterest,
   deltaPct,
+  estimateSearchVolume,
+  formatVolume,
+  geoLabelFor,
   mapApifyTrendItem,
   monthScore,
   parseRisingValue,
@@ -174,6 +178,38 @@ test('SerpApi parsers: timeline, geo map and related queries', () => {
   assert.equal(related.top[0].query, 'coffee machine');
   assert.equal(related.rising[0].breakout, true);
   assert.equal(related.rising[1].pct, 250);
+});
+
+test('buyerMeanInterest averages selected countries and finds top region', () => {
+  const regions = [
+    { code: 'US', name: 'United States', value: 100 },
+    { code: 'GB', name: 'United Kingdom', value: 50 },
+    { code: 'DE', name: 'Germany', value: 80 },
+    { code: 'IN', name: 'India', value: 10 },
+  ];
+  const all = buyerMeanInterest(regions, ['US', 'GB', 'DE']);
+  assert.equal(Math.round(all.mean), 77); // (100+50+80)/3
+  assert.equal(all.topName, 'United States');
+  const single = buyerMeanInterest(regions, ['IN']);
+  assert.equal(single.mean, 10);
+  assert.equal(buyerMeanInterest(regions, []).mean, null);
+});
+
+test('geoLabelFor describes worldwide / single / all-buyer selections', () => {
+  const names = new Map(BUYER_COUNTRIES.map((c) => [c.code, c.name]));
+  assert.equal(geoLabelFor([], names), 'Worldwide');
+  assert.equal(geoLabelFor(['US'], names), 'United States');
+  assert.equal(geoLabelFor(BUYER_COUNTRIES.map((c) => c.code), names), 'All 15 buyer countries');
+  assert.match(geoLabelFor(['US', 'GB', 'DE', 'FR'], names), /\+1 more/);
+});
+
+test('estimateSearchVolume scales with interest and geo size; formatVolume labels estimates', () => {
+  assert.equal(estimateSearchVolume(50, ['US']), 5_000_000);
+  assert.equal(estimateSearchVolume(100, []), 25_000_000);
+  assert.equal(estimateSearchVolume(null, ['US']), null);
+  assert.equal(formatVolume(500_000, 'rss-traffic'), '500K+');
+  assert.equal(formatVolume(1_200_000, 'estimate'), '~1.2M');
+  assert.equal(formatVolume(null, null), '—');
 });
 
 test('reference data: 15 buyer countries and 12 seasonal months', () => {

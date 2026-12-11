@@ -22,6 +22,7 @@ const api: StockPulseAPI = {
   clearGoogleKey: () => ipcRenderer.invoke('settings:clearGoogleKey'),
   setSerpApiKey: (key) => ipcRenderer.invoke('settings:setSerpApiKey', key),
   clearSerpApiKey: () => ipcRenderer.invoke('settings:clearSerpApiKey'),
+  cancelNicheScan: () => ipcRenderer.invoke('niche:cancel'),
   nicheScan: (input) => ipcRenderer.invoke('niche:scanNiche', input),
   countryTrends: (input) => ipcRenderer.invoke('niche:countryTrends', input),
   monthTrends: (input) => ipcRenderer.invoke('niche:monthTrends', input),
