@@ -6,6 +6,9 @@ import type { SettingsInfo } from '../shared/types.ts';
 interface SettingsFile {
   apiKeyEncrypted?: string; // base64 from safeStorage (Windows DPAPI)
   apiKeyPlain?: string; // fallback only when safeStorage is unavailable
+  googleKeyEncrypted?: string; // official Google Trends API (alpha) key, optional
+  googleKeyPlain?: string;
+  googleBaseUrl?: string; // optional alpha endpoint base URL from the access invite/docs
 }
 
 function settingsPath(): string {
@@ -54,9 +57,59 @@ export function clearApiKey(): SettingsInfo {
   return getSettingsInfo();
 }
 
+export function getGoogleKey(): string | null {
+  const data = readFile();
+  if (data.googleKeyEncrypted && safeStorage.isEncryptionAvailable()) {
+    try {
+      return safeStorage.decryptString(Buffer.from(data.googleKeyEncrypted, 'base64'));
+    } catch {
+      return null;
+    }
+  }
+  return data.googleKeyPlain ?? null;
+}
+
+export function getGoogleBaseUrl(): string | null {
+  return readFile().googleBaseUrl?.trim() || null;
+}
+
+export function setGoogleKey(key: string, baseUrl: string): SettingsInfo {
+  const trimmed = key.trim();
+  const data = readFile();
+  if (!trimmed) {
+    delete data.googleKeyEncrypted;
+    delete data.googleKeyPlain;
+  } else if (safeStorage.isEncryptionAvailable()) {
+    data.googleKeyEncrypted = safeStorage.encryptString(trimmed).toString('base64');
+    delete data.googleKeyPlain;
+  } else {
+    data.googleKeyPlain = trimmed;
+    delete data.googleKeyEncrypted;
+  }
+  const url = baseUrl.trim();
+  if (url) data.googleBaseUrl = url;
+  else delete data.googleBaseUrl;
+  writeFile(data);
+  return getSettingsInfo();
+}
+
+export function clearGoogleKey(): SettingsInfo {
+  const data = readFile();
+  delete data.googleKeyEncrypted;
+  delete data.googleKeyPlain;
+  writeFile(data);
+  return getSettingsInfo();
+}
+
 export function getSettingsInfo(): SettingsInfo {
   const key = getApiKey();
-  if (!key) return { hasApiKey: false, maskedKey: null };
-  const tail = key.slice(-4);
-  return { hasApiKey: true, maskedKey: `••••${tail}` };
+  const googleKey = getGoogleKey();
+  const mask = (k: string) => `••••${k.slice(-4)}`;
+  return {
+    hasApiKey: !!key,
+    maskedKey: key ? mask(key) : null,
+    hasGoogleKey: !!googleKey,
+    googleMaskedKey: googleKey ? mask(googleKey) : null,
+    googleBaseUrl: getGoogleBaseUrl(),
+  };
 }

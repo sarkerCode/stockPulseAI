@@ -18,6 +18,11 @@ const api: StockPulseAPI = {
   addProfile: (input) => ipcRenderer.invoke('audit:addProfile', input),
   deleteProfile: (id) => ipcRenderer.invoke('audit:deleteProfile', id),
   scanProfile: (profileId, options) => ipcRenderer.invoke('audit:scanProfile', profileId, options),
+  setGoogleKey: (key, baseUrl) => ipcRenderer.invoke('settings:setGoogleKey', key, baseUrl),
+  clearGoogleKey: () => ipcRenderer.invoke('settings:clearGoogleKey'),
+  nicheScan: (input) => ipcRenderer.invoke('niche:scanNiche', input),
+  countryTrends: (input) => ipcRenderer.invoke('niche:countryTrends', input),
+  monthTrends: (input) => ipcRenderer.invoke('niche:monthTrends', input),
   onProgress: (cb) => {
     const handler = (_event: unknown, payload: unknown) => cb(payload as never);
     ipcRenderer.on('data:progress', handler);

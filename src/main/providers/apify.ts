@@ -1,9 +1,11 @@
 import { mapApifyItem, sortContributorAssets, sortKeywordAssets } from '../../shared/logic.ts';
+import { mapApifyTrendItem } from '../../shared/trends.ts';
 import type {
   Asset,
   DataResult,
   KeywordResearchInput,
   ProgressEvent,
+  TermTrend,
   TrackContributorInput,
   TypeFilter,
 } from '../../shared/types.ts';
@@ -38,9 +40,15 @@ function aiGeneratedFor(ai: TrackContributorInput['ai']): string {
   return ai === 'ai' ? 'only' : ai === 'non-ai' ? 'exclude' : 'all';
 }
 
-async function runActor(inputBody: Record<string, unknown>, token: string, progress: ProgressFn): Promise<Asset[]> {
-  progress({ stage: 'apify-run', label: 'Running API scan on your Apify credit…', done: false });
-  const runUrl = `${API_BASE}/acts/${ACTOR_ID}/runs?token=${encodeURIComponent(token)}&waitForFinish=180`;
+async function runActorItems(
+  actorId: string,
+  inputBody: Record<string, unknown>,
+  token: string,
+  progress: ProgressFn,
+  stage = 'apify-run',
+): Promise<Record<string, unknown>[]> {
+  progress({ stage, label: 'Running API scan on your Apify credit…', done: false });
+  const runUrl = `${API_BASE}/acts/${actorId}/runs?token=${encodeURIComponent(token)}&waitForFinish=180`;
   const resp = await fetch(runUrl, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -56,7 +64,7 @@ async function runActor(inputBody: Record<string, unknown>, token: string, progr
   // Poll if the synchronous wait timed out while the actor is still running.
   const deadline = Date.now() + 10 * 60 * 1000;
   while (run && (run.status === 'RUNNING' || run.status === 'READY') && Date.now() < deadline) {
-    progress({ stage: 'apify-run', label: 'API scan running…', done: false });
+    progress({ stage, label: 'API scan running…', done: false });
     await new Promise((r) => setTimeout(r, 5000));
     const pollResp = await fetch(`${API_BASE}/actor-runs/${runId}?token=${encodeURIComponent(token)}`);
     if (!pollResp.ok) throw new Error(`Apify poll failed HTTP ${pollResp.status}`);
@@ -69,7 +77,16 @@ async function runActor(inputBody: Record<string, unknown>, token: string, progr
   const itemsResp = await fetch(`${API_BASE}/datasets/${datasetId}/items?token=${encodeURIComponent(token)}&format=json&clean=true`);
   if (!itemsResp.ok) throw new Error(`Apify dataset fetch failed HTTP ${itemsResp.status}`);
   const items = (await itemsResp.json()) as Record<string, unknown>[];
-  progress({ stage: 'apify-run', label: 'API scan complete', done: true });
+  progress({ stage, label: 'API scan complete', done: true });
+  return items;
+}
+
+async function runActor(
+  inputBody: Record<string, unknown>,
+  token: string,
+  progress: ProgressFn,
+): Promise<Asset[]> {
+  const items = await runActorItems(ACTOR_ID, inputBody, token, progress);
   return items.map(mapApifyItem);
 }
 
@@ -139,4 +156,47 @@ export async function keywordResearchApify(
     warnings: assets.length === 0 ? ['API provider returned no items for this keyword.'] : [],
     tookMs: 0,
   };
+}
+
+const TRENDS_ACTOR_ID = 'batuweb~google-trends-scraper';
+
+// Google Trends via Apify actor (user's own token/credit, ~$0.002 per search line that returns data).
+// Input: searchTerms lines are "term1, term2, ..." comparisons (max 5 terms — one charged result).
+export async function trendsApify(
+  terms: string[],
+  geo: string,
+  timeframe: string,
+  token: string,
+  progress: ProgressFn,
+): Promise<TermTrend[]> {
+  let items: Record<string, unknown>[];
+  try {
+    items = await runActorItems(
+      TRENDS_ACTOR_ID,
+      {
+        searchTerms: [terms.join(', ')],
+        geo,
+        timeframe,
+        gprop: 'web',
+        category: 0,
+        language: 'en-US',
+        includeInterestOverTime: true,
+        includeInterestByRegion: true,
+        includeRelatedQueries: true,
+        includeRelatedTopics: false,
+        regionResolution: 'AUTO',
+      },
+      token,
+      progress,
+      'apify-trends',
+    );
+  } catch (err) {
+    throw new Error(`Apify Trends provider failed: ${errMsg(err)}`);
+  }
+  const results = items.filter((i) => i.type === 'result');
+  if (results.length === 0) {
+    const rateLimited = items.some((i) => String(i.type ?? '').toUpperCase().includes('RATE_LIMITED'));
+    throw new Error(rateLimited ? 'Apify Trends actor was rate-limited by Google (free retry record, not charged). Try again later.' : 'Apify Trends actor returned no result for these terms.');
+  }
+  return results.flatMap(mapApifyTrendItem);
 }

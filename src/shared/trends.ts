@@ -1,0 +1,241 @@
+// Niche Research scoring + reference data. Pure, erasable types only (node --test friendly).
+// Google Trends values are RELATIVE interest (0-100 per comparison request), never absolute volume.
+import type { BestKeywordRow, RelatedQuery, TermTrend } from './types.ts';
+
+export const BUYER_COUNTRIES: { code: string; name: string }[] = [
+  { code: 'US', name: 'United States' },
+  { code: 'GB', name: 'United Kingdom' },
+  { code: 'CA', name: 'Canada' },
+  { code: 'AU', name: 'Australia' },
+  { code: 'DE', name: 'Germany' },
+  { code: 'FR', name: 'France' },
+  { code: 'IT', name: 'Italy' },
+  { code: 'ES', name: 'Spain' },
+  { code: 'NL', name: 'Netherlands' },
+  { code: 'JP', name: 'Japan' },
+  { code: 'IN', name: 'India' },
+  { code: 'BR', name: 'Brazil' },
+  { code: 'MX', name: 'Mexico' },
+  { code: 'KR', name: 'South Korea' },
+  { code: 'BD', name: 'Bangladesh' },
+];
+
+export const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+// Seasonal candidate keywords per month (events/holidays/seasons buyers search for).
+export const SEASONAL_KEYWORDS: Record<number, string[]> = {
+  1: ['new year resolution', 'winter sale', 'valentines day', 'lunar new year', 'snow', 'fitness workout', 'healthy diet', 'winter fashion', 'cozy home', 'hot chocolate', 'ski', 'ice skating', 'planner calendar', 'business goals', 'january sale'],
+  2: ["valentine's day", 'love', 'romance', 'hearts', 'roses', 'chocolate', 'wedding', 'galentine', 'winter', 'snow day', "presidents' day", 'carnival', 'chinese new year', 'couples', 'self love'],
+  3: ["st patrick's day", 'easter', 'spring', "mother's day", "women's day", 'spring cleaning', 'garden', 'flowers', 'pastel', 'bunny', 'egg hunt', 'allergy season', 'spring fashion', 'rain', 'spring break'],
+  4: ['easter', 'spring', 'earth day', 'april fools', 'picnic', 'garden flowers', 'spring wedding', 'baseball', 'cycling', 'outdoor living', 'pastel decor', 'cherry blossom', 'marathon', 'spring cleaning', 'rainy day'],
+  5: ["mother's day", 'wedding', 'summer', 'memorial day', 'graduation', 'garden', 'flowers', 'picnic', 'travel planning', 'bbq', 'spring fashion', 'teacher appreciation', "nurses' day", 'cinco de mayo', 'beach'],
+  6: ["father's day", 'summer', 'pride', 'summer wedding', 'beach', 'vacation', 'ice cream', 'sunglasses', 'summer solstice', 'graduation', 'bbq party', 'travel', 'ocean', 'watermelon', 'camping'],
+  7: ['independence day', 'summer vacation', 'beach', 'bbq', 'fireworks', 'swimming', 'camping', 'travel', 'ice cream', 'summer sale', 'road trip', 'watermelon', 'outdoor party', 'heat wave', 'summer fashion'],
+  8: ['back to school', 'summer', 'beach', 'vacation', 'wedding', 'bbq', 'labor day', 'school supplies', 'teacher', 'autumn decor', 'summer sale', 'camping', 'hiking', 'hurricane season', 'late summer'],
+  9: ['back to school', 'fall autumn', 'halloween', 'thanksgiving canada', 'labor day', 'football', 'pumpkin spice', 'sweater weather', 'fall wedding', 'school', 'halloween decor', 'harvest', 'autumn leaves', 'cozy fall', 'college'],
+  10: ['halloween', 'fall autumn', 'pumpkin', 'spooky', 'costumes', 'horror', 'autumn leaves', 'diwali', 'fall wedding', 'cozy', 'harvest festival', 'sweater', 'halloween party', 'candy', 'thanksgiving'],
+  11: ['christmas', 'thanksgiving', 'black friday', 'cyber monday', 'diwali', 'remembrance day', 'fall', 'winter preparation', 'gift ideas', 'holiday decor', 'thanksgiving dinner', 'sale', 'christmas shopping', 'cozy winter', 'autumn'],
+  12: ['christmas', 'new year', 'winter', 'holiday', 'santa', 'snow', 'gift wrapping', 'christmas tree', "new year's eve", 'winter sale', 'ski vacation', 'cozy winter', 'holiday party', 'xmas', 'festive'],
+};
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export function clamp01to100(n: number): number {
+  return Math.max(0, Math.min(100, n));
+}
+
+// Parse Apify/Trends rising formatted values: "Breakout", "+250%", "250%" etc.
+export function parseRisingValue(formatted: string | null | undefined): { pct: number | null; breakout: boolean } {
+  if (!formatted) return { pct: null, breakout: false };
+  const t = formatted.trim().toLowerCase();
+  if (t.includes('breakout')) return { pct: null, breakout: true };
+  const m = t.replace(/,/g, '').match(/(\d+(?:\.\d+)?)\s*%/);
+  return { pct: m ? Number(m[1]) : null, breakout: false };
+}
+
+export function risingScore(risingPct: number | null, breakout: boolean): number {
+  if (breakout) return 100;
+  if (risingPct == null) return 0;
+  return clamp01to100(risingPct / 5); // +250% -> 50, +500% -> 100
+}
+
+// ---- Provider item mappers (pure, fixture-tested) ----
+
+function lookupKey(obj: Record<string, unknown>, term: string): string | undefined {
+  if (term in obj) return term;
+  const lower = term.toLowerCase();
+  return Object.keys(obj).find((k) => k.toLowerCase() === lower);
+}
+
+// Map one Apify google-trends actor result item (batuweb/google-trends-scraper) to TermTrend[].
+export function mapApifyTrendItem(item: Record<string, unknown>): TermTrend[] {
+  const terms: string[] = Array.isArray(item.terms) ? item.terms.map((t) => String(t)) : [];
+  const pointsRaw = ((item.interestOverTime as Record<string, unknown> | undefined)?.points as Array<Record<string, unknown>>) ?? [];
+  const avgObj = (item.averageInterest as Record<string, unknown> | undefined) ?? {};
+  const regionsRaw = ((item.interestByRegion as Record<string, unknown> | undefined)?.regions as Array<Record<string, unknown>>) ?? [];
+  const relatedObj = (item.relatedQueries as Record<string, unknown> | undefined) ?? {};
+
+  const mapRelated = (list: unknown, rising: boolean): RelatedQuery[] => {
+    if (!Array.isArray(list)) return [];
+    return list.map((entry) => {
+      const e = entry as Record<string, unknown>;
+      const formatted = typeof e.formattedValue === 'string' ? e.formattedValue : null;
+      const parsed = rising ? parseRisingValue(formatted) : { pct: null, breakout: false };
+      return {
+        query: String(e.query ?? ''),
+        value: typeof e.value === 'number' ? e.value : null,
+        rising,
+        breakout: parsed.breakout,
+        pct: parsed.pct,
+      };
+    });
+  };
+
+  return terms.map((term) => {
+    const points = pointsRaw
+      .map((p) => {
+        const values = (p.values as Record<string, unknown> | undefined) ?? {};
+        const key = lookupKey(values, term);
+        const v = key != null ? Number(values[key]) : NaN;
+        const t = Date.parse(String(p.date ?? ''));
+        return { t, v };
+      })
+      .filter((p) => Number.isFinite(p.t) && Number.isFinite(p.v));
+    const regions = regionsRaw
+      .map((r) => {
+        const values = (r.values as Record<string, unknown> | undefined) ?? {};
+        const key = lookupKey(values, term);
+        return { code: String(r.geoCode ?? ''), name: String(r.geoName ?? r.geoCode ?? ''), value: key != null ? Number(values[key]) : NaN };
+      })
+      .filter((r) => Number.isFinite(r.value))
+      .sort((a, b) => b.value - a.value)
+      .slice(0, 15);
+    const relKey = lookupKey(relatedObj, term);
+    const rel = (relKey != null ? (relatedObj[relKey] as Record<string, unknown>) : {}) ?? {};
+    const avgKey = lookupKey(avgObj, term);
+    return {
+      term,
+      avgInterest: avgKey != null && typeof avgObj[avgKey] === 'number' ? (avgObj[avgKey] as number) : points.length ? points.reduce((s, p) => s + p.v, 0) / points.length : null,
+      points,
+      regions,
+      relatedTop: mapRelated(rel.top, false),
+      relatedRising: mapRelated(rel.rising, true),
+      trendsUrl: typeof item.trendsUrl === 'string' ? item.trendsUrl : null,
+    };
+  });
+}
+
+// Parse a Trends widget timelineData array into per-term points (values are parallel arrays).
+export function parseWidgetTimeline(
+  timeline: Array<{ time?: string; value?: unknown }>,
+  terms: string[],
+): { term: string; points: { t: number; v: number }[] }[] {
+  return terms.map((term, idx) => ({
+    term,
+    points: timeline
+      .map((row) => {
+        const t = Date.parse(String(row.time ?? ''));
+        const raw = Array.isArray(row.value) ? row.value[idx] : row.value;
+        return { t, v: Number(raw) };
+      })
+      .filter((p) => Number.isFinite(p.t) && Number.isFinite(p.v)),
+  }));
+}
+
+// Percent change of average interest: last windowDays vs the window before it (from the series end).
+export function deltaPct(points: { t: number; v: number }[], windowDays = 90): number | null {
+  if (points.length < 4) return null;
+  const end = points[points.length - 1].t;
+  const avg = (from: number, to: number) => {
+    const inWindow = points.filter((p) => p.t > from && p.t <= to);
+    if (inWindow.length === 0) return null;
+    return inWindow.reduce((s, p) => s + p.v, 0) / inWindow.length;
+  };
+  const current = avg(end - windowDays * DAY_MS, end);
+  const previous = avg(end - windowDays * 2 * DAY_MS, end - windowDays * DAY_MS);
+  if (current == null || previous == null || previous === 0) return null;
+  return Math.round(((current - previous) / previous) * 1000) / 10;
+}
+
+export function monthlyAverages(points: { t: number; v: number }[]): Map<number, number> {
+  const sums = new Map<number, { sum: number; count: number }>();
+  for (const p of points) {
+    const month = new Date(p.t).getUTCMonth() + 1;
+    const cur = sums.get(month) ?? { sum: 0, count: 0 };
+    cur.sum += p.v;
+    cur.count++;
+    sums.set(month, cur);
+  }
+  const out = new Map<number, number>();
+  for (const [month, { sum, count }] of sums) out.set(month, sum / count);
+  return out;
+}
+
+export function peakMonth(points: { t: number; v: number }[]): number | null {
+  const avgs = monthlyAverages(points);
+  let best: number | null = null;
+  let bestVal = -Infinity;
+  for (const [month, avg] of avgs) {
+    if (avg > bestVal) {
+      bestVal = avg;
+      best = month;
+    }
+  }
+  return best;
+}
+
+// How seasonal is this term in the given month: avg interest in that month / overall avg.
+export function monthScore(points: { t: number; v: number }[], month: number): number | null {
+  if (points.length === 0) return null;
+  const overall = points.reduce((s, p) => s + p.v, 0) / points.length;
+  if (overall === 0) return null;
+  const monthAvg = monthlyAverages(points).get(month);
+  if (monthAvg == null) return null;
+  return Math.round((monthAvg / overall) * 1000) / 1000;
+}
+
+function percentileRank(values: number[], target: number): number {
+  if (values.length === 0) return 0;
+  const below = values.filter((v) => v < target).length;
+  const equal = values.filter((v) => v === target).length;
+  return ((below + equal / 2) / values.length) * 100;
+}
+
+function log10p1(n: number): number {
+  return Math.log10(Math.max(0, n) + 1);
+}
+
+// Score rows in place (returns new ranked array). Transparent weights documented in FEATURES.md.
+export function scoreRows(rows: BestKeywordRow[]): BestKeywordRow[] {
+  const interests = rows.map((r) => r.avgInterest).filter((v): v is number => v != null);
+  const deltas = rows.map((r) => r.deltaPct90).filter((v): v is number => v != null);
+  const demands = rows.map((r) => r.adobe?.totalDownloadsTop10 ?? r.adobe?.topDownloads ?? null).filter((v): v is number => v != null);
+  const supplies = rows.map((r) => r.adobe?.supply ?? null).filter((v): v is number => v != null);
+  const hasAdobe = demands.length > 0;
+
+  const scored = rows.map((r) => {
+    const interest = r.avgInterest != null ? percentileRank(interests, r.avgInterest) : 0;
+    const trend = r.deltaPct90 != null ? percentileRank(deltas, r.deltaPct90) : 0;
+    const rising = risingScore(r.risingPct, r.breakout);
+    const demandRaw = r.adobe?.totalDownloadsTop10 ?? r.adobe?.topDownloads ?? null;
+    const demand = demandRaw != null ? percentileRank(demands, demandRaw) : 0;
+    const supplyPenalty = r.adobe?.supply != null ? percentileRank(supplies.map(log10p1), log10p1(r.adobe.supply)) : 0;
+    const opportunity = hasAdobe
+      ? clamp01to100(Math.round(0.38 * interest + 0.17 * trend + 0.1 * rising + 0.35 * demand - 0.2 * supplyPenalty))
+      : clamp01to100(Math.round(0.55 * interest + 0.25 * trend + 0.2 * rising));
+    const competition: BestKeywordRow['competition'] =
+      r.adobe?.supply == null ? 'unknown' : supplyPenalty < 34 ? 'low' : supplyPenalty < 67 ? 'medium' : 'high';
+    return {
+      ...r,
+      competition,
+      opportunity,
+      opportunityParts: { interest: Math.round(interest), trend: Math.round(trend), rising: Math.round(rising), demand: Math.round(demand), supplyPenalty: Math.round(supplyPenalty) },
+    };
+  });
+
+  scored.sort((a, b) => (b.opportunity ?? -1) - (a.opportunity ?? -1) || (b.avgInterest ?? -1) - (a.avgInterest ?? -1));
+  return scored.map((r, i) => ({ ...r, rank: i + 1 }));
+}

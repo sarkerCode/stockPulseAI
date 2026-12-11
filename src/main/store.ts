@@ -14,6 +14,7 @@ interface StoreFile {
   savedAssets: Asset[];
   profiles: AuditProfile[];
   profileCache: Record<string, ProfileCacheEntry>;
+  nicheCache: Record<string, { data: unknown; fetchedAt: string }>;
 }
 
 function storePath(): string {
@@ -28,9 +29,10 @@ function readStore(): StoreFile {
       savedAssets: parsed.savedAssets ?? [],
       profiles: parsed.profiles ?? [],
       profileCache: parsed.profileCache ?? {},
+      nicheCache: parsed.nicheCache ?? {},
     };
   } catch {
-    return { snapshots: [], savedAssets: [], profiles: [], profileCache: {} };
+    return { snapshots: [], savedAssets: [], profiles: [], profileCache: {}, nicheCache: {} };
   }
 }
 
@@ -125,6 +127,27 @@ export function getProfileCache(id: string): ProfileCacheEntry | null {
 export function setProfileCache(id: string, entry: ProfileCacheEntry): void {
   const store = readStore();
   store.profileCache[id] = entry;
+  writeStore(store);
+}
+
+// ---- Niche Research caches (trends bundles + Adobe competition), TTL handled by callers ----
+
+export function getNicheCache(key: string): { data: unknown; fetchedAt: string } | null {
+  return readStore().nicheCache[key] ?? null;
+}
+
+export function setNicheCache(key: string, data: unknown): void {
+  const store = readStore();
+  store.nicheCache[key] = { data, fetchedAt: new Date().toISOString() };
+  // Bound cache growth on this small laptop: drop oldest entries beyond 400 keys.
+  const keys = Object.keys(store.nicheCache);
+  if (keys.length > 400) {
+    keys
+      .map((k) => ({ k, t: store.nicheCache[k].fetchedAt }))
+      .sort((a, b) => a.t.localeCompare(b.t))
+      .slice(0, keys.length - 400)
+      .forEach(({ k }) => delete store.nicheCache[k]);
+  }
   writeStore(store);
 }
 

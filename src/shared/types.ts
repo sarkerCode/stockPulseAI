@@ -65,6 +65,102 @@ export interface ProgressEvent {
 export interface SettingsInfo {
   hasApiKey: boolean;
   maskedKey: string | null;
+  hasGoogleKey: boolean;
+  googleMaskedKey: string | null;
+  googleBaseUrl: string | null;
+}
+
+export type TrendSource = 'official' | 'direct' | 'apify';
+
+export interface TrendPoint {
+  date: string; // ISO date yyyy-mm-dd
+  values: Record<string, number>;
+}
+
+export interface TrendRegion {
+  code: string;
+  name: string;
+  value: number;
+}
+
+export interface RelatedQuery {
+  query: string;
+  value: number | null;
+  rising: boolean;
+  breakout: boolean;
+  pct: number | null; // parsed from "+250%" style values; null for Breakout/unknown
+}
+
+export interface TermTrend {
+  term: string;
+  avgInterest: number | null;
+  points: { t: number; v: number }[];
+  regions: TrendRegion[];
+  relatedTop: RelatedQuery[];
+  relatedRising: RelatedQuery[];
+  trendsUrl: string | null;
+}
+
+export interface TrendBundle {
+  source: TrendSource;
+  geo: string;
+  timeframe: string;
+  terms: TermTrend[];
+  fetchedAt: string;
+}
+
+export interface AdobeCompetition {
+  keyword: string;
+  supply: number | null;
+  topDownloads: number | null;
+  totalDownloadsTop10: number | null;
+  topCreatorShare: number | null;
+  topCategory: string | null;
+  aiShare: number | null;
+  fetchedAt: string;
+}
+
+export interface BestKeywordRow {
+  rank: number;
+  keyword: string;
+  avgInterest: number | null;
+  deltaPct90: number | null;
+  risingPct: number | null;
+  breakout: boolean;
+  peakMonth: number | null;
+  topCountry: string | null;
+  points: { t: number; v: number }[];
+  adobe: AdobeCompetition | null;
+  competition: 'low' | 'medium' | 'high' | 'unknown';
+  opportunity: number | null;
+  opportunityParts: { interest: number; trend: number; rising: number; demand: number; supplyPenalty: number } | null;
+}
+
+export interface NicheScanInput {
+  seed: string;
+  geo: string; // '' = worldwide, else ISO code e.g. US
+  timeframe: string; // today 3-m | today 12-m | today 5-y ...
+  enrichAdobe: boolean;
+}
+
+export interface CountryScanInput {
+  geos: string[];
+  enrichAdobe: boolean;
+}
+
+export interface MonthScanInput {
+  month: number; // 1-12
+  geo: string;
+  enrichAdobe: boolean;
+}
+
+export interface NicheResult {
+  mode: 'niche' | 'country' | 'month';
+  source: TrendSource;
+  label: string;
+  rows: BestKeywordRow[];
+  warnings: string[];
+  tookMs: number;
 }
 
 export type AuditSeverity = 'high' | 'medium' | 'low';
@@ -157,5 +253,10 @@ export interface StockPulseAPI {
   addProfile: (input: AuditProfileInput) => Promise<AuditProfile[]>;
   deleteProfile: (id: string) => Promise<AuditProfile[]>;
   scanProfile: (profileId: string, options: { fresh: boolean; newOnly: boolean }) => Promise<AuditScanResult>;
+  setGoogleKey: (key: string, baseUrl: string) => Promise<SettingsInfo>;
+  clearGoogleKey: () => Promise<SettingsInfo>;
+  nicheScan: (input: NicheScanInput) => Promise<NicheResult>;
+  countryTrends: (input: CountryScanInput) => Promise<NicheResult>;
+  monthTrends: (input: MonthScanInput) => Promise<NicheResult>;
   onProgress: (cb: (event: ProgressEvent) => void) => () => void;
 }
