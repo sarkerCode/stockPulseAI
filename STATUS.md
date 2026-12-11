@@ -56,7 +56,7 @@ Owner laptop constraints: i5-3210M (2c/4t), 8 GB RAM, Intel HD 4000, Windows 10,
 - [x] Saved page (snapshots + saved assets)
 - [x] Profile Audit backend: rule engine (`shared/audit.ts`, 14 tests), profiles + portfolio cache store, scan IPC with cache / fresh / new-files-only semantics
 - [x] Profile Audit UI: profiles panel (add/delete, all-AI flag), scan one/all, report header + grade badge + stat cards, top keywords, filters (All/Problems/No AI mark/Downloaded), grouped guideline findings, audit file cards, files+issues CSVs, save report snapshot. Both themes supported, header toggle unchanged.
-- [x] Niche Research: Niche/Country/Month tabs, Best-50 opportunity scoring (Google interest+trend+rising vs Adobe supply/demand), competition detail, sparkline, CSV + save list, "Research this" deep-link to Keyword Research. Provider chain: official Google alpha (user key, ready) → free direct widget flow → **SerpApi (separate key field, added 2026-12-12)** → Apify → cache. Direct flow currently 429-limited on this IP (verified), so SerpApi/Apify keys are the reliable paths until Google cools down or alpha access lands.
+- [x] Niche Research: Niche/Country/Month tabs, Best-50 opportunity scoring (Google interest+trend+rising vs Adobe supply/demand), competition detail, sparkline, CSV + save list, "Research this" deep-link to Keyword Research. Provider chain (owner-decided): **official Google alpha (user key, ready) → Apify (expired credit falls through) → SerpApi (separate key field) → free direct widget flow → cache.** Direct flow currently 429-limited on this IP (verified), so keyed paths are the reliable ones until Google cools down or alpha access lands.
 
 ## Not done / next steps
 
@@ -85,6 +85,7 @@ Owner laptop constraints: i5-3210M (2c/4t), 8 GB RAM, Intel HD 4000, Windows 10,
 8. `feat(audit): profile audit page UI (profiles, report, CSVs)`
 9. `feat(niche): trends providers (official-ready, free direct, apify) + scoring`
 10. `feat(niche): niche research page UI + SerpApi provider and key field`
+11. `fix(niche): provider order official -> apify -> serpapi -> free direct`
 
 ## How to run
 

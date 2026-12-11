@@ -180,7 +180,7 @@ export default function SettingsPage() {
               Remove Google key
             </button>
           </div>
-          <span className="muted small">Official first → Free direct → SerpApi → Apify</span>
+          <span className="muted small">Official alpha → Apify → SerpApi → Free direct</span>
         </div>
       </div>
 

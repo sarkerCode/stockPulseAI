@@ -157,7 +157,7 @@ export default function NicheResearchPage({ onResearchKeyword }: Props) {
       <h1 className="page-title">Niche Research</h1>
       <p className="page-sub">
         Three separate researches — a niche, a country, or a month. Google interest is a relative index (0–100), not absolute volume;
-        the Adobe block adds real supply + download demand. Free data is tried first, API key fallback if needed.
+        the Adobe block adds real supply + download demand. Provider order: official Google API (if key set) → Apify → SerpApi → free direct.
       </p>
 
       <div className="search-row" style={{ marginBottom: 14 }}>

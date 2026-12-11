@@ -53,12 +53,16 @@ function scaledTerm(tt: TermTrend, scale: number): TermTrend {
   };
 }
 
+interface TrendsSessionHolder {
+  current: TrendsSession | null;
+}
+
 async function getBundle(
   terms: string[],
   geo: string,
   timeframe: string,
   progress: ProgressFn,
-  session: TrendsSession,
+  holder: TrendsSessionHolder,
 ): Promise<BundleOutcome> {
   const cacheKey = `bundle:${terms.join('|')}|${geo}|${timeframe}`;
   const cacheEntry = getNicheCache(cacheKey);
@@ -70,20 +74,12 @@ async function getBundle(
   }
 
   const errors: string[] = [];
+  // Provider order (owner decision 2026-12-12): Google alpha (if key) → Apify (if key) →
+  // SerpApi (if key) → free direct widget flow → stale cache. Apify fails fast on expired
+  // credit / run errors, then SerpApi is tried. Direct window is created lazily only if reached.
   const attempts: { name: string; run: () => Promise<TermTrend[]> }[] = [];
   if (getGoogleKey()) {
     attempts.push({ name: 'official', run: () => getTrendsBundleOfficial(terms, geo, timeframe) });
-  }
-  attempts.push({ name: 'direct', run: () => session.fetchBundle(terms, geo, timeframe) });
-  const serpKey = getSerpApiKey();
-  if (serpKey) {
-    attempts.push({
-      name: 'serpapi',
-      run: async () => {
-        const termTrends = await trendsSerpApi(terms, geo, timeframe, serpKey, progress);
-        return termTrends;
-      },
-    });
   }
   const apifyToken = getApiKey();
   if (apifyToken) {
@@ -95,6 +91,23 @@ async function getBundle(
       },
     });
   }
+  const serpKey = getSerpApiKey();
+  if (serpKey) {
+    attempts.push({
+      name: 'serpapi',
+      run: async () => {
+        const termTrends = await trendsSerpApi(terms, geo, timeframe, serpKey, progress);
+        return termTrends;
+      },
+    });
+  }
+  attempts.push({
+    name: 'direct',
+    run: async () => {
+      holder.current ??= new TrendsSession();
+      return holder.current.fetchBundle(terms, geo, timeframe);
+    },
+  });
 
   for (const attempt of attempts) {
     progress({ stage: 'trends-fetch', label: `Google Trends (${attempt.name}): ${terms.join(', ')}…`, done: false });
@@ -196,10 +209,10 @@ export async function nicheScan(input: NicheScanInput, progress: ProgressFn): Pr
   const started = Date.now();
   const seed = input.seed.trim();
   if (!seed) throw new Error('Enter a seed keyword first.');
-  const session = new TrendsSession();
+  const holder: TrendsSessionHolder = { current: null };
   const warnings: string[] = [];
   try {
-    const seedOutcome = await getBundle([seed], input.geo, input.timeframe, progress, session);
+    const seedOutcome = await getBundle([seed], input.geo, input.timeframe, progress, holder);
     warnings.push(...seedOutcome.warnings);
     const seedTrend = findTerm(seedOutcome.bundle.terms, seed) ?? seedOutcome.bundle.terms[0];
     if (!seedTrend) throw new Error('Google Trends returned no data for this seed keyword.');
@@ -221,7 +234,7 @@ export async function nicheScan(input: NicheScanInput, progress: ProgressFn): Pr
     const seedAvgSolo = seedTrend.avgInterest;
     for (let i = 0; i < candidates.length; i += 4) {
       const batch = candidates.slice(i, i + 4);
-      const outcome = await getBundle([seed, ...batch], input.geo, input.timeframe, progress, session);
+      const outcome = await getBundle([seed, ...batch], input.geo, input.timeframe, progress, holder);
       warnings.push(...outcome.warnings);
       const seedInBatch = findTerm(outcome.bundle.terms, seed);
       const scale =
@@ -245,7 +258,7 @@ export async function nicheScan(input: NicheScanInput, progress: ProgressFn): Pr
       tookMs: Date.now() - started,
     };
   } finally {
-    session.close();
+    holder.current?.close();
   }
 }
 
@@ -267,7 +280,7 @@ async function fetchDailyTrendingRss(geo: string): Promise<string[]> {
 export async function countryTrends(input: CountryScanInput, progress: ProgressFn): Promise<NicheResult> {
   const started = Date.now();
   const geos = input.geos.length ? input.geos : ['US'];
-  const session = new TrendsSession();
+  const holder: TrendsSessionHolder = { current: null };
   const warnings: string[] = [];
   const byKeyword = new Map<string, BestKeywordRow & { countries: string[] }>();
   let mainSource: TrendBundle['source'] = 'direct';
@@ -296,7 +309,7 @@ export async function countryTrends(input: CountryScanInput, progress: ProgressF
       const month = new Date().getUTCMonth() + 1;
       const terms = SEASONAL_KEYWORDS[month].slice(0, 8);
       try {
-        const first = await getBundle(terms.slice(0, 5), geo, 'today 3-m', progress, session);
+        const first = await getBundle(terms.slice(0, 5), geo, 'today 3-m', progress, holder);
         mainSource = first.bundle.source;
         warnings.push(...first.warnings);
         const anchor = terms[0];
@@ -319,7 +332,7 @@ export async function countryTrends(input: CountryScanInput, progress: ProgressF
         };
         first.bundle.terms.forEach(mergeTerm);
         if (terms.length > 5) {
-          const second = await getBundle([anchor, ...terms.slice(5)], geo, 'today 3-m', progress, session);
+          const second = await getBundle([anchor, ...terms.slice(5)], geo, 'today 3-m', progress, holder);
           warnings.push(...second.warnings);
           const anchorInSecond = findTerm(second.bundle.terms, anchor)?.avgInterest ?? null;
           const scale = anchorAvg != null && anchorAvg > 0 && anchorInSecond != null && anchorInSecond > 0 ? anchorAvg / anchorInSecond : 1;
@@ -334,7 +347,7 @@ export async function countryTrends(input: CountryScanInput, progress: ProgressF
       progress({ stage: `country-${geo}`, label: `${countryName} trends`, done: true });
     }
   } finally {
-    session.close();
+    holder.current?.close();
   }
 
   const rows = [...byKeyword.values()].map((r) => ({ ...r, topCountry: r.countries.slice(0, 3).join(', ') }));
@@ -353,7 +366,7 @@ export async function countryTrends(input: CountryScanInput, progress: ProgressF
 export async function monthTrends(input: MonthScanInput, progress: ProgressFn): Promise<NicheResult> {
   const started = Date.now();
   const candidates = SEASONAL_KEYWORDS[input.month] ?? [];
-  const session = new TrendsSession();
+  const holder: TrendsSessionHolder = { current: null };
   const warnings: string[] = [];
   let mainSource: TrendBundle['source'] = 'direct';
   try {
@@ -363,7 +376,7 @@ export async function monthTrends(input: MonthScanInput, progress: ProgressFn): 
     for (let i = 0; i < candidates.length; i += 4) {
       const isFirst = i === 0;
       const batch = isFirst ? candidates.slice(0, 5) : [anchor, ...candidates.slice(i, i + 4)];
-      const outcome = await getBundle(batch, input.geo, 'today 5-y', progress, session);
+      const outcome = await getBundle(batch, input.geo, 'today 5-y', progress, holder);
       mainSource = outcome.bundle.source;
       warnings.push(...outcome.warnings);
       if (isFirst) anchorAvg = findTerm(outcome.bundle.terms, anchor)?.avgInterest ?? null;
@@ -390,6 +403,6 @@ export async function monthTrends(input: MonthScanInput, progress: ProgressFn): 
       tookMs: Date.now() - started,
     };
   } finally {
-    session.close();
+    holder.current?.close();
   }
 }

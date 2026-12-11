@@ -74,7 +74,7 @@ try free ── success with ≥1 non-null download count ──▶ return (sour
 
 ## Google Trends providers (Niche Research)
 
-Chain order in `src/main/niche.ts` `getBundle()`: **official → direct → SerpApi → Apify → stale cache** (24h bundle cache, 7d Adobe-competition cache).
+Chain order in `src/main/niche.ts` `getBundle()` (owner-decided 2026-12-12): **official (if Google key) → Apify (if Apify key; expired credit fails fast) → SerpApi (if SerpApi key) → free direct → stale cache** (24h bundle cache, 7d Adobe-competition cache). The direct Chromium window is created lazily only if that attempt is reached.
 
 - **Official (alpha):** only with a user-saved key + base URL (Settings → Google Trends API key). Consistently-scaled data designed for cross-request comparison of dozens of terms; endpoint path is configurable, parser is defensive — update `trendsOfficial.ts` from the invite docs when access lands.
 - **Free direct:** trendspyg/pytrends-style widget flow executed inside a hidden Electron window (`trendsFree.ts`): explore token → `api/explore` widgets → `widgetdata/multiline|relatedsearches|comparative`. trendspyg 1.9.0 (checked 2026-12-12) is the maintained pytrends fork in Python; we implement the same flow natively in TS instead of adding a Python+Chrome sidecar on this old laptop. Persisted partition cookies act as the returning-visitor session trendspyg recommends. Google rate-limits hard after bursts (429 for ~35min+ on the same IP — verified on this machine), so failures fall through automatically.
