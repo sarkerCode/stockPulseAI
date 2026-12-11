@@ -14,6 +14,10 @@ const api: StockPulseAPI = {
   saveAsset: (asset) => ipcRenderer.invoke('store:saveAsset', asset),
   deleteSavedAsset: (id) => ipcRenderer.invoke('store:deleteSavedAsset', id),
   openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url),
+  listProfiles: () => ipcRenderer.invoke('audit:listProfiles'),
+  addProfile: (input) => ipcRenderer.invoke('audit:addProfile', input),
+  deleteProfile: (id) => ipcRenderer.invoke('audit:deleteProfile', id),
+  scanProfile: (profileId, options) => ipcRenderer.invoke('audit:scanProfile', profileId, options),
   onProgress: (cb) => {
     const handler = (_event: unknown, payload: unknown) => cb(payload as never);
     ipcRenderer.on('data:progress', handler);

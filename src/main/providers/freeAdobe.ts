@@ -44,6 +44,8 @@ interface GraphqlAssetInfo {
   title: string | null;
   thumbnailUrl: string | null;
   isGenerativeAi: boolean | null;
+  hasReleases: boolean | null;
+  isEditorial: boolean | null;
 }
 
 // Exact download/view counts, keywords, upload date and category from Adobe's own GraphQL.
@@ -56,7 +58,7 @@ export async function graphqlEnrich(ids: string[]): Promise<Map<string, GraphqlA
     const query =
       'query { getAssetDetails(_ids:[' +
       chunk.map((id) => `"${id}"`).join(',') +
-      ']) { _id metadata { _id title creationDate assetType isGentech ' +
+      ']) { _id metadata { _id title creationDate assetType isGentech hasReleases isEditorial ' +
       'metrics { downloads views } keywords category { id name } contributor { id name } } } }';
     const resp = await fetch(GRAPHQL_URL, {
       method: 'POST',
@@ -90,6 +92,8 @@ export async function graphqlEnrich(ids: string[]): Promise<Map<string, GraphqlA
         title: typeof md.title === 'string' ? md.title : null,
         thumbnailUrl: typeof thumb.url === 'string' ? thumb.url : null,
         isGenerativeAi: typeof md.isGentech === 'boolean' ? md.isGentech : null,
+        hasReleases: typeof md.hasReleases === 'boolean' ? md.hasReleases : null,
+        isEditorial: typeof md.isEditorial === 'boolean' ? md.isEditorial : null,
       });
     }
   }
@@ -228,6 +232,8 @@ function mergeAssets(ssr: SsrAsset[], info: Map<string, GraphqlAssetInfo>, sourc
       createdAt: g?.createdAt ?? null,
       isGenerativeAi: g?.isGenerativeAi ?? null,
       isFireflyGenerated: null,
+      hasReleases: g?.hasReleases ?? null,
+      isEditorial: g?.isEditorial ?? null,
       rank: idx + 1,
       source,
     };

@@ -1,7 +1,18 @@
 import { app, BrowserWindow, ipcMain, shell } from 'electron';
 import path from 'node:path';
 import { clearApiKey, getSettingsInfo, setApiKey } from './settings.ts';
-import { deleteSavedAsset, deleteSnapshot, listSavedAssets, listSnapshots, saveAsset, saveSnapshot } from './store.ts';
+import {
+  addProfile,
+  deleteProfile,
+  deleteSavedAsset,
+  deleteSnapshot,
+  listProfiles,
+  listSavedAssets,
+  listSnapshots,
+  saveAsset,
+  saveSnapshot,
+} from './store.ts';
+import { scanProfileAudit } from './audit.ts';
 import { keywordResearchWithFallback, trackContributorWithFallback } from './providers/router.ts';
 import type { ProgressEvent } from '../shared/types.ts';
 
@@ -50,6 +61,13 @@ function registerIpc(): void {
   ipcMain.handle('store:deleteSavedAsset', (_event, id: string) => deleteSavedAsset(id));
 
   ipcMain.handle('shell:openExternal', (_event, url: string) => shell.openExternal(url));
+
+  ipcMain.handle('audit:listProfiles', () => listProfiles());
+  ipcMain.handle('audit:addProfile', (_event, input) => addProfile(input));
+  ipcMain.handle('audit:deleteProfile', (_event, id: string) => deleteProfile(id));
+  ipcMain.handle('audit:scanProfile', (_event, profileId: string, options: { fresh: boolean; newOnly: boolean }) =>
+    scanProfileAudit(profileId, options, sendProgress),
+  );
 }
 
 app.whenReady().then(() => {

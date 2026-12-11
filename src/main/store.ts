@@ -1,11 +1,19 @@
 import { app } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Asset, Snapshot } from '../shared/types.ts';
+import type { Asset, AssetSource, AuditProfile, AuditProfileInput, Snapshot } from '../shared/types.ts';
+
+interface ProfileCacheEntry {
+  assets: Asset[];
+  scannedAt: string;
+  source: AssetSource;
+}
 
 interface StoreFile {
   snapshots: Snapshot[];
   savedAssets: Asset[];
+  profiles: AuditProfile[];
+  profileCache: Record<string, ProfileCacheEntry>;
 }
 
 function storePath(): string {
@@ -15,9 +23,14 @@ function storePath(): string {
 function readStore(): StoreFile {
   try {
     const parsed = JSON.parse(fs.readFileSync(storePath(), 'utf-8')) as StoreFile;
-    return { snapshots: parsed.snapshots ?? [], savedAssets: parsed.savedAssets ?? [] };
+    return {
+      snapshots: parsed.snapshots ?? [],
+      savedAssets: parsed.savedAssets ?? [],
+      profiles: parsed.profiles ?? [],
+      profileCache: parsed.profileCache ?? {},
+    };
   } catch {
-    return { snapshots: [], savedAssets: [] };
+    return { snapshots: [], savedAssets: [], profiles: [], profileCache: {} };
   }
 }
 
@@ -67,4 +80,69 @@ export function deleteSavedAsset(id: string): Asset[] {
   store.savedAssets = store.savedAssets.filter((a) => a.id !== id);
   writeStore(store);
   return store.savedAssets;
+}
+
+// ---- Audit profiles + per-profile asset cache ----
+
+export function listProfiles(): AuditProfile[] {
+  return readStore().profiles;
+}
+
+export function getProfile(id: string): AuditProfile | null {
+  return readStore().profiles.find((p) => p.id === id) ?? null;
+}
+
+export function addProfile(input: AuditProfileInput): AuditProfile[] {
+  const store = readStore();
+  const profile: AuditProfile = {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    label: input.label.trim() || `Contributor ${input.creatorId}`,
+    creatorId: input.creatorId.replace(/\D/g, ''),
+    creatorName: null,
+    type: input.type,
+    allAiMade: input.allAiMade,
+    lastScanAt: null,
+    lastScanIds: [],
+    lastAssetCount: 0,
+  };
+  store.profiles = [...store.profiles, profile];
+  writeStore(store);
+  return store.profiles;
+}
+
+export function deleteProfile(id: string): AuditProfile[] {
+  const store = readStore();
+  store.profiles = store.profiles.filter((p) => p.id !== id);
+  delete store.profileCache[id];
+  writeStore(store);
+  return store.profiles;
+}
+
+export function getProfileCache(id: string): ProfileCacheEntry | null {
+  return readStore().profileCache[id] ?? null;
+}
+
+export function setProfileCache(id: string, entry: ProfileCacheEntry): void {
+  const store = readStore();
+  store.profileCache[id] = entry;
+  writeStore(store);
+}
+
+export function updateProfileAfterScan(
+  id: string,
+  patch: { creatorName?: string | null; lastScanAt: string; lastScanIds: string[]; lastAssetCount: number },
+): void {
+  const store = readStore();
+  store.profiles = store.profiles.map((p) =>
+    p.id === id
+      ? {
+          ...p,
+          creatorName: patch.creatorName ?? p.creatorName,
+          lastScanAt: patch.lastScanAt,
+          lastScanIds: patch.lastScanIds,
+          lastAssetCount: patch.lastAssetCount,
+        }
+      : p,
+  );
+  writeStore(store);
 }

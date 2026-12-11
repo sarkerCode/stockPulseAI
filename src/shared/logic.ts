@@ -141,6 +141,8 @@ export function mapApifyItem(item: Record<string, unknown>): Asset {
     createdAt: typeof item.createdAt === 'string' ? item.createdAt : null,
     isGenerativeAi: bool(item.isGenerativeAi),
     isFireflyGenerated: bool(item.isFireflyGenerated),
+    hasReleases: bool(item.hasReleases),
+    isEditorial: bool(item.isEditorial),
     rank: num(item.position),
     source: 'apify',
   };

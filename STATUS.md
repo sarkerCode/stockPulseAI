@@ -22,6 +22,8 @@ Owner laptop constraints: i5-3210M (2c/4t), 8 GB RAM, Intel HD 4000, Windows 10,
   - `npm run probe:free` re-verifies this from plain Node.
 - Apify fallback actor: `clearpath/adobe-stock-scraper` ("Adobe Stock Scraper & Analyzer: Downloads, Views, Keywords"), pay-per-event ≈ $0.99/1000 assets on Free plan + start fee. Output fields mapped in `src/shared/logic.ts: mapApifyItem`.
 - Sample contributor for testing: `213628749` (Mstpiara, 226 assets). Top asset `2236186922` = 5 downloads; next 9 assets = 1 download each (per CSV).
+- Free GraphQL also returns `isGentech` (AI mark: known AI asset 2259178550 → `true`, non-AI → `null`), `hasReleases`, `isEditorial`. Fields `isGenerativeAi`/`isFireflyGenerated`/release-detail fields do NOT exist on AssetMetadata (validation-probed). Apify actor has exact AI flags.
+- Adobe official rules checked 2026-12-11 (helpx.adobe.com): title ideally <70 chars, keywords ≤49 with first-10 most important, no brand/artist/famous-person names in titles/keywords/prompts, GenAI "Created using generative AI tools" checkbox required for ALL AI content, GenAI cannot be Illustrative Editorial, type must match visual characteristics, no multiple same-prompt iterations (spam).
 
 ## Verification evidence (2026-12-11, this laptop)
 
@@ -51,6 +53,7 @@ Owner laptop constraints: i5-3210M (2c/4t), 8 GB RAM, Intel HD 4000, Windows 10,
 - [x] Contributor Tracker UI (ProContributor-style sorts) + growth stats + top keywords + CSV export
 - [x] Keyword Research UI (Gtrik-style sorts, per-type scan progress, NEW badge, Track deep-link, Save all)
 - [x] Saved page (snapshots + saved assets)
+- [x] Profile Audit backend: rule engine (`shared/audit.ts`, 14 tests), profiles + portfolio cache store, scan IPC with cache / fresh / new-files-only semantics
 
 ## Not done / next steps
 

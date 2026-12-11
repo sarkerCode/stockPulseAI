@@ -39,10 +39,29 @@ Card: thumbnail, title, downloads pill, age pill (`2.6 years ago`, `5d ago`, `To
 
 Notes text in UI: "Adobe does not give download dates; NEW marks files uploaded in the last 30 days."
 
-## 3. Saved
+## 3. Profile Audit
+
+Audit a contributor profile against Adobe's official submission/metadata rules (helpx.adobe.com contributor guidelines + generative-AI guidelines, checked 2026-12-11). Metadata-level only — image content (logos, faces, rights, quality) still needs a human eye (shown in UI).
+
+**Profiles (local):** label, contributor ID/link, type filter, "All files AI-made" checkbox. **Scan this profile** / **Scan all profiles** (sequential). Options: Scan fresh (ignore cache), New files only (audit only asset IDs not in the cached portfolio; listing is refreshed, old files are not re-audited).
+
+**Cache:** first scan caches the full portfolio (assets + IDs) in local store. Later scans without "fresh" reuse cache instantly (no network). Portfolio save = the cache itself + "Save report" snapshot in Saved.
+
+**Rules** (pure engine `src/shared/audit.ts`, thresholds identical to Gtrik audit):
+- AI: all-AI profile + no AI mark = High. AI content as Editorial = High (Adobe bars GenAI Illustrative Editorial).
+- Title: empty = High; brand/artist/famous name = High; prompt/tool traces (incl. "generative AI", Midjourney, parameters, camera/file info, dates) = Medium; keyword-stuffed (commas ≥3 or >16 words) = Medium; duplicate/very-similar titles (same-prompt iterations) = Medium; >70 chars, ALL CAPS, <15 chars = Low.
+- Keywords: brand/artist/famous name = High; 0 = Medium; duplicates = Medium; none of the title's core words in keywords ("irrelevant") = Medium; <10 or >49 = Low; core words absent from first 10 = Low (Adobe: first 10 keywords matter most).
+- Category: empty = Medium; possible mismatch (topic hints vs category) = Low, labelled "possible — verify by eye"; content-type claim mismatch (title says vector/photo vs submitted type) = Low.
+- Releases: person/property hints + `hasReleases=false` = Low "possible release needed" (AI: mention fictional checkbox option).
+
+**AI mark data:** free GraphQL `isGentech` (verified: known AI asset → true, non-AI → null) + `hasReleases`, `isEditorial`. API provider has exact `isGenerativeAi`/`isFireflyGenerated`. Free `null` is treated as unknown except under an all-AI profile.
+
+**Report:** grade badge (High/Medium/Low/**Safe** = highest severity present), stat cards (files scanned, AI mark present, no AI mark, files with problems, total downloads), top keywords, filters (All / Problems only / No AI mark only / Downloaded), grouped rule findings with affected files, file grid with AI/Title/Keywords/Category status dots + issue bullets + View on Adobe. Exports: files CSV (1 row/file), issues CSV (1 row/issue), and per-profile issues when scanning all. Save report → Saved snapshots (`kind: audit`).
+
+## 4. Saved
 
 Snapshots (tracker scans + keyword scans, max 50, newest first) and single saved assets. View snapshot renders its asset grid; delete per item. Stored in Electron userData JSON (`stockpulse-data.json`).
 
-## 4. Settings
+## 5. Settings
 
 API key (Apify token) input, masked status (`••••1234`), Save/Remove. Explanation: free-first, key only used on free failure. Stored encrypted with Electron `safeStorage` (Windows DPAPI); plain fallback only if safeStorage unavailable.
