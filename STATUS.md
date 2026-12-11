@@ -29,7 +29,9 @@ Owner laptop constraints: i5-3210M (2c/4t), 8 GB RAM, Intel HD 4000, Windows 10,
 - `npm test` — PASS 6/6 (pace, NEW30, growth, recent-sort, CSV, Apify mapping)
 - `npm run probe:free` — PASS from plain Node: asset 2236186922 downloads=5, views=0, 34 keywords, creationDate matches CSV exactly
 - `npx electron scripts/probe-ssr.cjs` — PASS in Electron Chromium: contributor 213628749 `nb_downloads` order 2236186922 → 2253352600 → 2253351908 → 2253351243 → 2239959866 (matches CSV/Apify order)
-- NOT yet verified: clicking through the actual StockPulseAI GUI (owner manual test via `npm run dev`), keyword Video sub-scan endpoint, Apify fallback with a real token
+- `npm run dist` — PASS: `release/win-unpacked/StockPulseAI.exe` (193 MB, unsigned, default Electron icon)
+- Packaged exe launched OK on this laptop (window opens, ~258 MB total working set across Electron processes)
+- NOT yet verified: clicking through the actual StockPulseAI GUI flows (owner manual test), keyword Video sub-scan endpoint, Apify fallback with a real token
 
 ## Current state
 
@@ -48,9 +50,8 @@ Owner laptop constraints: i5-3210M (2c/4t), 8 GB RAM, Intel HD 4000, Windows 10,
 
 ## Not done / next steps
 
-- [ ] Manual GUI test by owner via `npm run dev` (headless CI here cannot click Electron UI)
-- [ ] Verify free SSR BrowserWindow loader on owner machine for: contributor `213628749`, keyword scan all-types incl. Video endpoint
-- [ ] Package installer test: `npm run dist` (electron-builder --dir), then decide NSIS installer + code signing (unsigned SmartScreen warning expected)
+- [ ] Manual GUI test by owner (app exe already launches): track contributor `213628749`, keyword scan all-types incl. Video endpoint
+- [ ] NSIS installer + app icon + code signing decision (dir build already works; unsigned SmartScreen warning expected)
 - [ ] Possible: Tauri migration later (provider layer is portable; renderer unchanged)
 - [ ] Possible: scheduled re-scan / download-gained tracking (needs local history table; Apify actor has trackChanges)
 
@@ -64,7 +65,8 @@ Owner laptop constraints: i5-3210M (2c/4t), 8 GB RAM, Intel HD 4000, Windows 10,
 ## Commit log
 
 1. `feat: StockPulseAI v1 — free Adobe contributor tracker + keyword research` (scaffold, theme/UI, providers, docs, tests — all verified above)
-2. `test: electron SSR probe for free search order` (scripts/probe-ssr.cjs + this STATUS update)
+2. `test: electron SSR probe for free search order` (scripts/probe-ssr.cjs + STATUS update)
+3. `docs: record dist build and launch verification in STATUS`
 
 ## How to run
 
