@@ -97,6 +97,7 @@ Owner laptop constraints: i5-3210M (2c/4t), 8 GB RAM, Intel HD 4000, Windows 10,
 17. `fix(ui): responsive filter bars — shrinkable fields, wrap below 1280px, no horizontal overflow`
 18. `feat(settings): clear saved-key marks (green pill + saved note, blank when not saved)`
 19. `fix(ui): contributor tracker filter responsive like keyword research (grouped actions, fixed files field)`
+20. `feat(ui): sidebar toggle menu — header hamburger, icon rail on narrow screens, persisted state`
 
 ## How to run
 
