@@ -169,9 +169,9 @@ export default function KeywordResearch({ onTrackCreator, seed }: Props) {
               <option value="non-ai">Non-AI only</option>
             </select>
           </div>
-          <div className="field">
+          <div className="field" style={{ flex: '0 0 78px' }}>
             <label htmlFor="kw-count">Results</label>
-            <input id="kw-count" className="input" type="number" min={1} max={200} value={count} onChange={(e) => setCount(Math.max(1, Math.min(200, Number(e.target.value) || 10)))} style={{ width: 92 }} />
+            <input id="kw-count" className="input" type="number" min={1} max={200} value={count} onChange={(e) => setCount(Math.max(1, Math.min(200, Number(e.target.value) || 10)))} style={{ width: '100%' }} />
           </div>
           <button type="submit" className="btn btn-primary" disabled={loading}>
             {loading ? 'Scanning…' : 'Scan'}

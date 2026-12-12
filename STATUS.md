@@ -94,6 +94,7 @@ Owner laptop constraints: i5-3210M (2c/4t), 8 GB RAM, Intel HD 4000, Windows 10,
 14. `docs: user installation guide in README (installer, portable, keys, troubleshooting)`
 15. `feat(format): file-format detection (PNG/JPEG/vector) + FORMAT filter and badges`
 16. `feat(ui): PNG auto-switches type to Illustration + compact one-line filter bars`
+17. `fix(ui): responsive filter bars — shrinkable fields, wrap below 1280px, no horizontal overflow`
 
 ## How to run
 
