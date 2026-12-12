@@ -196,7 +196,7 @@ export default function ContributorTracker({ seed }: Props) {
               <option value="relevance">Relevance</option>
             </select>
           </div>
-          <div className="field">
+          <div className="field files-field">
             <label htmlFor="ct-limit">Files</label>
             <select id="ct-limit" className="select" value={limit} onChange={(e) => setLimit(Number(e.target.value))}>
               <option value={20}>20</option>
@@ -207,22 +207,24 @@ export default function ContributorTracker({ seed }: Props) {
               <option value={0}>All</option>
             </select>
           </div>
-          <button type="submit" className="btn btn-primary" disabled={loading}>
-            {loading ? 'Tracking…' : 'Track'}
-          </button>
-          {creatorInput ? (
-            <button
-              type="button"
-              className="btn btn-ghost"
-              onClick={() => {
-                setCreatorInput('');
-                setResult(null);
-                setError(null);
-              }}
-            >
-              Clear
+          <div className="filter-actions">
+            <button type="submit" className="btn btn-primary" disabled={loading}>
+              {loading ? 'Tracking…' : 'Track'}
             </button>
-          ) : null}
+            {creatorInput ? (
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => {
+                  setCreatorInput('');
+                  setResult(null);
+                  setError(null);
+                }}
+              >
+                Clear
+              </button>
+            ) : null}
+          </div>
         </div>
       </form>
 

@@ -96,7 +96,7 @@ export default function SettingsPage() {
         <div className="row-between">
           <b>API key (fallback)</b>
           {info ? (
-            <span className={`pill ${info.hasApiKey ? 'nonai' : ''}`}>{info.hasApiKey ? `Set ${info.maskedKey}` : 'Not set — free mode'}</span>
+            <span className={`pill ${info.hasApiKey ? 'saved' : 'unsaved'}`}>{info.hasApiKey ? `✓ Saved ${info.maskedKey}` : 'Not saved'}</span>
           ) : (
             <span className="pill">Loading…</span>
           )}
@@ -107,11 +107,16 @@ export default function SettingsPage() {
             id="api-key"
             className="input"
             type="password"
-            placeholder="Paste token (stored encrypted, never shown again)"
+            placeholder={info?.hasApiKey ? `Saved ${info.maskedKey} — paste a new token to replace it` : 'Paste token (stored encrypted, never shown again)'}
             value={keyInput}
             onChange={(e) => setKeyInput(e.target.value)}
             autoComplete="off"
           />
+          {info?.hasApiKey ? (
+            <div className="key-saved-note">✓ Key saved on this device ({info.maskedKey}). Leave blank to keep it as is.</div>
+          ) : (
+            <div className="muted small">No key saved — running in free mode. Paste a token above to enable the fallback.</div>
+          )}
         </div>
         <div className="row-between">
           <div className="row-between">
@@ -136,8 +141,8 @@ export default function SettingsPage() {
         <div className="row-between">
           <b>Google Trends API key (optional, free alpha)</b>
           {info ? (
-            <span className={`pill ${info.hasGoogleKey ? 'nonai' : ''}`}>
-              {info.hasGoogleKey ? `Set ${info.googleMaskedKey}` : 'Not set — free mode'}
+            <span className={`pill ${info.hasGoogleKey ? 'saved' : 'unsaved'}`}>
+              {info.hasGoogleKey ? `✓ Saved ${info.googleMaskedKey}` : 'Not saved'}
             </span>
           ) : (
             <span className="pill">Loading…</span>
@@ -146,7 +151,7 @@ export default function SettingsPage() {
         <div className="muted small" style={{ lineHeight: 1.6 }}>
           Applied for the official Google Trends API alpha? Paste your free key here (and the base URL from your access docs, if given).
           With a key configured, Niche Research uses the official consistently-scaled data first — better Best-50 comparisons, no
-          rate-limit scraping. Without it, the app uses the free direct Trends path, then your Apify key as fallback.
+          rate-limit scraping. Without it, the app tries your Apify key, then SerpApi, then the free direct Trends path.
         </div>
         <div className="field">
           <label htmlFor="google-key">Google Trends API key</label>
@@ -154,11 +159,16 @@ export default function SettingsPage() {
             id="google-key"
             className="input"
             type="password"
-            placeholder="Paste alpha API key (stored encrypted)"
+            placeholder={info?.hasGoogleKey ? `Saved ${info.googleMaskedKey} — paste a new key to replace it` : 'Paste alpha API key (stored encrypted)'}
             value={googleKeyInput}
             onChange={(e) => setGoogleKeyInput(e.target.value)}
             autoComplete="off"
           />
+          {info?.hasGoogleKey ? (
+            <div className="key-saved-note">✓ Key saved on this device ({info.googleMaskedKey}). Leave blank to keep it as is.</div>
+          ) : (
+            <div className="muted small">No key saved — official API is skipped (Apify/SerpApi/free direct will be used).</div>
+          )}
         </div>
         <div className="field">
           <label htmlFor="google-base">Base URL (from alpha docs, optional)</label>
@@ -188,15 +198,15 @@ export default function SettingsPage() {
         <div className="row-between">
           <b>SerpApi key (optional, free tier)</b>
           {info ? (
-            <span className={`pill ${info.hasSerpApiKey ? 'nonai' : ''}`}>{info.hasSerpApiKey ? `Set ${info.serpMaskedKey}` : 'Not set'}</span>
+            <span className={`pill ${info.hasSerpApiKey ? 'saved' : 'unsaved'}`}>{info.hasSerpApiKey ? `✓ Saved ${info.serpMaskedKey}` : 'Not saved'}</span>
           ) : (
             <span className="pill">Loading…</span>
           )}
         </div>
         <div className="muted small" style={{ lineHeight: 1.6 }}>
           Separate key from Apify — a SerpApi key will not work in the Apify field above, and vice versa. SerpApi's free tier gives
-          250 Google Trends searches/month with clean JSON and no rate-limit blocks from your IP. In Niche Research it runs after the
-          free direct path and before Apify. Results are cached 24h locally, so repeat scans don't burn quota.
+          250 Google Trends searches/month with clean JSON and no rate-limit blocks from your IP. In Niche Research it runs after
+          Apify and before the free direct path. Results are cached 24h locally, so repeat scans don't burn quota.
         </div>
         <div className="field">
           <label htmlFor="serp-key">SerpApi API key</label>
@@ -204,11 +214,16 @@ export default function SettingsPage() {
             id="serp-key"
             className="input"
             type="password"
-            placeholder="Paste SerpApi key (stored encrypted)"
+            placeholder={info?.hasSerpApiKey ? `Saved ${info.serpMaskedKey} — paste a new key to replace it` : 'Paste SerpApi key (stored encrypted)'}
             value={serpKeyInput}
             onChange={(e) => setSerpKeyInput(e.target.value)}
             autoComplete="off"
           />
+          {info?.hasSerpApiKey ? (
+            <div className="key-saved-note">✓ Key saved on this device ({info.serpMaskedKey}). Leave blank to keep it as is.</div>
+          ) : (
+            <div className="muted small">No key saved — SerpApi step is skipped. Paste a key above to enable it (250 free searches/month).</div>
+          )}
         </div>
         <div className="row-between">
           <div className="row-between">

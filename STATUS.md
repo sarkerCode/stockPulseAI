@@ -34,7 +34,7 @@ Owner laptop constraints: i5-3210M (2c/4t), 8 GB RAM, Intel HD 4000, Windows 10,
 - `npx electron scripts/probe-ssr.cjs` — PASS in Electron Chromium: contributor 213628749 `nb_downloads` order 2236186922 → 2253352600 → 2253351908 → 2253351243 → 2239959866 (matches CSV/Apify order)
 - Multi-page SSR probe (pages 1–3, reused window): PASS 100 / 100 / 26 assets — this is the 200/All path
 - `npm run dist` — PASS: `release/win-unpacked/StockPulseAI.exe` (193 MB, unsigned, default Electron icon)
-- NSIS installer — PASS: `release/StockPulseAI Setup 0.1.0.exe` (88 MB, one-click per-user, unsigned → SmartScreen "More info → Run anyway" on other PCs). Desktop shortcut created on dev laptop pointing at win-unpacked exe.
+- NSIS installer — PASS: `release/StockPulseAI Setup 0.1.0.exe` (88 MB, one-click per-user, unsigned → SmartScreen "More info → Run anyway" on other PCs). Desktop shortcut created on dev laptop pointing at win-unpacked exe. Rebuilt 2026-12-12 with latest code (saved-key marks + tracker responsive filter).
 - Packaged exe launched OK on this laptop (window opens, ~258 MB total working set across Electron processes)
 - Dark/Light theme toggle added (header right-side button, persisted in localStorage `stockpulseai-theme`, light tokens in theme.css `[data-theme="light"]`); rebuild + dist + relaunch verified 2026-12-11
 - Sidebar brand block: `Created by sarkerCode` line below `Adobe Stock intelligence` (verified in rebuilt exe)
@@ -95,6 +95,8 @@ Owner laptop constraints: i5-3210M (2c/4t), 8 GB RAM, Intel HD 4000, Windows 10,
 15. `feat(format): file-format detection (PNG/JPEG/vector) + FORMAT filter and badges`
 16. `feat(ui): PNG auto-switches type to Illustration + compact one-line filter bars`
 17. `fix(ui): responsive filter bars — shrinkable fields, wrap below 1280px, no horizontal overflow`
+18. `feat(settings): clear saved-key marks (green pill + saved note, blank when not saved)`
+19. `fix(ui): contributor tracker filter responsive like keyword research (grouped actions, fixed files field)`
 
 ## How to run
 

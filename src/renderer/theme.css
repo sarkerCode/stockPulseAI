@@ -131,6 +131,10 @@ a { color: var(--mint); }
 .pill.ai { color: var(--amber); border-color: var(--amber-dim); }
 .pill.nonai { color: var(--mint); border-color: var(--mint-dim); }
 .pill.pace { color: var(--amber); }
+.pill.saved { background: var(--mint); color: #06231b; border-color: transparent; font-weight: 800; padding: 5px 12px; }
+.pill.unsaved { color: var(--muted); }
+.key-saved-note { color: var(--mint); font-size: 12px; font-weight: 700; }
+:root[data-theme="light"] .key-saved-note { color: #0b5f45; }
 .asset-actions { display: flex; gap: 6px; margin-top: auto; flex-wrap: wrap; }
 .asset-actions .btn { flex: 1; }
 
@@ -171,10 +175,13 @@ a { color: var(--mint); }
 .filter-bar .input,
 .filter-bar .select { width: 100%; min-width: 0; min-height: 36px; padding: 7px 10px; font-size: 13px; text-overflow: ellipsis; }
 .filter-bar .btn { flex: none; min-height: 36px; padding: 8px 14px; }
+.filter-bar .files-field { flex: 0 0 84px; }
+.filter-actions { display: flex; gap: 8px; flex: none; align-items: flex-end; }
 @media (max-width: 1280px) {
   .filter-bar { flex-wrap: wrap; }
   .filter-bar .field { flex: 1 1 150px; }
   .filter-bar .field.grow { flex: 2 1 200px; }
+  .filter-bar .files-field { flex: 0 0 84px; }
 }
 
 /* Profile Audit */
