@@ -1,4 +1,4 @@
-import { mapApifyItem, sortContributorAssets, sortKeywordAssets } from '../../shared/logic.ts';
+import { mapApifyItem, matchesFormat, sortContributorAssets, sortKeywordAssets } from '../../shared/logic.ts';
 import { mapApifyTrendItem } from '../../shared/trends.ts';
 import type {
   Asset,
@@ -114,6 +114,7 @@ export async function trackContributorApify(
     throw new Error(`API provider failed: ${errMsg(err)}`);
   }
   progress({ stage: 'apify-track', label: 'Contributor scan (API)', done: true });
+  if (input.format && input.format !== 'all') assets = assets.filter((a) => matchesFormat(a, input.format));
   assets = sortContributorAssets(assets, input.sort);
   return {
     source: 'apify',
@@ -130,7 +131,7 @@ export async function keywordResearchApify(
   progress: ProgressFn,
 ): Promise<DataResult> {
   progress({ stage: 'apify-kw', label: 'Keyword scan (API)…', done: false });
-  const pool = Math.min(200, Math.max(input.count * 3, input.count));
+  const pool = input.format === 'png' ? 200 : Math.min(200, Math.max(input.count * 3, input.count));
   let assets: Asset[];
   try {
     assets = await runActor(
@@ -148,6 +149,7 @@ export async function keywordResearchApify(
     throw new Error(`API provider failed: ${errMsg(err)}`);
   }
   progress({ stage: 'apify-kw', label: 'Keyword scan (API)', done: true });
+  if (input.format && input.format !== 'all') assets = assets.filter((a) => matchesFormat(a, input.format));
   assets = sortKeywordAssets(assets, input.sort).slice(0, input.count);
   return {
     source: 'apify',

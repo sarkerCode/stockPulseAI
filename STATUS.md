@@ -23,6 +23,7 @@ Owner laptop constraints: i5-3210M (2c/4t), 8 GB RAM, Intel HD 4000, Windows 10,
 - Apify fallback actor: `clearpath/adobe-stock-scraper` ("Adobe Stock Scraper & Analyzer: Downloads, Views, Keywords"), pay-per-event ≈ $0.99/1000 assets on Free plan + start fee. Output fields mapped in `src/shared/logic.ts: mapApifyItem`.
 - Sample contributor for testing: `213628749` (Mstpiara, 226 assets). Top asset `2236186922` = 5 downloads; next 9 assets = 1 download each (per CSV).
 - Free GraphQL also returns `isGentech` (AI mark: known AI asset 2259178550 → `true`, non-AI → `null`), `hasReleases`, `isEditorial`. Fields `isGenerativeAi`/`isFireflyGenerated`/release-detail fields do NOT exist on AssetMetadata (validation-probed). Apify actor has exact AI flags.
+- File-format detection verified live: asset 2185916618 (Adobe detail FILE TYPE "JPEG and PNG", green "Transparent PNG available") → GraphQL `fileExtension: "png"`, `mimeType: "image/png"` while SSR format is `jpeg`. Plain photos → `fileExtension: "jpg"`. Photo-only search results are 100% JPEG (Adobe Photo = JPEG; PNG assets live under Illustration/Vector subtypes) — hence FORMAT filter (All/JPEG/PNG/Vector) + card badge instead of splitting Photo into JPEG/PNG sections.
 - Adobe official rules checked 2026-12-11 (helpx.adobe.com): title ideally <70 chars, keywords ≤49 with first-10 most important, no brand/artist/famous-person names in titles/keywords/prompts, GenAI "Created using generative AI tools" checkbox required for ALL AI content, GenAI cannot be Illustrative Editorial, type must match visual characteristics, no multiple same-prompt iterations (spam).
 
 ## Verification evidence (2026-12-11, this laptop)
@@ -91,6 +92,7 @@ Owner laptop constraints: i5-3210M (2c/4t), 8 GB RAM, Intel HD 4000, Windows 10,
 12. `fix(niche): fast scans (single apify run, no adobe enrichment, cancel), shared countries, volume column, serpapi 250`
 13. `docs: record NSIS installer build`
 14. `docs: user installation guide in README (installer, portable, keys, troubleshooting)`
+15. `feat(format): file-format detection (PNG/JPEG/vector) + FORMAT filter and badges`
 
 ## How to run
 

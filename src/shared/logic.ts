@@ -1,5 +1,5 @@
 // Pure shared logic: no Electron/DOM imports, erasable types only (unit-testable with node --test).
-import type { Asset, ContributorSort, KeywordSort } from './types.ts';
+import type { Asset, ContributorSort, FormatFilter, KeywordSort } from './types.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -92,6 +92,43 @@ function byCreatedDesc(a: Asset, b: Asset): number {
   return tb - ta;
 }
 
+// File-format classification. Adobe detail page logic: "JPEG and PNG" = PNG download available
+// (GraphQL fileExtension "png" even though preview format is jpeg); only "JPEG" = plain jpeg file.
+export type FormatGroup = 'png' | 'jpeg' | 'vector' | 'other';
+
+export function formatGroup(asset: Pick<Asset, 'fileExtension' | 'mimeType' | 'format' | 'mediaType'>): FormatGroup {
+  const ext = (asset.fileExtension ?? '').trim().toLowerCase().replace(/^\./, '');
+  const mime = (asset.mimeType ?? '').trim().toLowerCase();
+  const fmt = (asset.format ?? '').trim().toLowerCase();
+  if (ext === 'png' || mime === 'image/png') return 'png';
+  if (ext === 'jpg' || ext === 'jpeg' || mime === 'image/jpeg') return 'jpeg';
+  if (ext === 'svg' || fmt === 'svg') return 'vector';
+  if (ext === 'ai' || ext === 'eps' || fmt.includes('eps') || fmt === 'ai') return 'vector';
+  if (fmt === 'jpeg' || fmt === 'jpg') return 'jpeg';
+  if (fmt === 'png') return 'png';
+  const media = (asset.mediaType ?? '').toLowerCase();
+  if (media === 'vector') return 'vector';
+  if (media === 'photo') return 'jpeg';
+  return 'other';
+}
+
+export function formatBadge(asset: Pick<Asset, 'fileExtension' | 'mimeType' | 'format' | 'mediaType'>): string | null {
+  const group = formatGroup(asset);
+  if (group === 'png') return 'PNG';
+  if (group === 'jpeg') return 'JPG';
+  if (group === 'vector') {
+    const ext = (asset.fileExtension ?? '').toLowerCase();
+    const fmt = (asset.format ?? '').toLowerCase();
+    return ext === 'svg' || fmt === 'svg' ? 'SVG' : 'EPS';
+  }
+  return null;
+}
+
+export function matchesFormat(asset: Asset, filter: FormatFilter | undefined): boolean {
+  if (!filter || filter === 'all') return true;
+  return formatGroup(asset) === filter;
+}
+
 export function csvEscape(value: string | number | null | undefined): string {
   const s = value == null ? '' : String(value);
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
@@ -143,6 +180,9 @@ export function mapApifyItem(item: Record<string, unknown>): Asset {
     isFireflyGenerated: bool(item.isFireflyGenerated),
     hasReleases: bool(item.hasReleases),
     isEditorial: bool(item.isEditorial),
+    format: typeof item.fileFormat === 'string' ? item.fileFormat : typeof item.assetFormat === 'string' ? item.assetFormat : typeof item.format === 'string' ? item.format : null,
+    fileExtension: typeof item.fileExtension === 'string' ? item.fileExtension : null,
+    mimeType: typeof item.mimeType === 'string' ? item.mimeType : null,
     rank: num(item.position),
     source: 'apify',
   };

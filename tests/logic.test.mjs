@@ -3,8 +3,11 @@ import assert from 'node:assert/strict';
 import {
   buildTrackerCsv,
   downloadsPerDay,
+  formatBadge,
+  formatGroup,
   isNew30,
   mapApifyItem,
+  matchesFormat,
   portfolioGrowth,
   sortKeywordAssets,
 } from '../src/shared/logic.ts';
@@ -74,6 +77,28 @@ test('buildTrackerCsv matches verified column order and escapes quotes', () => {
   assert.equal(lines[0], 'Title,Downloads,Created,Type,Category,AI Mark,Keywords,Creator,Creator ID,Adobe URL');
   assert.match(lines[1], /^"Test ""quote"" asset",5,/);
   assert.match(lines[1], /leaf; silhouette/);
+});
+
+test('formatGroup: png extension wins over jpeg preview format (Adobe "JPEG and PNG")', () => {
+  // Verified live: asset 2185916618 shows FILE TYPE "JPEG and PNG" on Adobe;
+  // GraphQL gives fileExtension png + mimeType image/png while SSR format is jpeg.
+  const pngAsset = asset({ format: 'jpeg', fileExtension: 'png', mimeType: 'image/png', mediaType: 'Illustration' });
+  assert.equal(formatGroup(pngAsset), 'png');
+  assert.equal(formatBadge(pngAsset), 'PNG');
+  assert.equal(matchesFormat(pngAsset, 'png'), true);
+  assert.equal(matchesFormat(pngAsset, 'jpeg'), false);
+
+  const jpgAsset = asset({ format: 'jpeg', fileExtension: 'jpg', mimeType: 'image/jpeg', mediaType: 'Photo' });
+  assert.equal(formatGroup(jpgAsset), 'jpeg');
+  assert.equal(formatBadge(jpgAsset), 'JPG');
+
+  const epsAsset = asset({ format: 'ai/eps', fileExtension: 'ai', mimeType: null, mediaType: 'Vector' });
+  assert.equal(formatGroup(epsAsset), 'vector');
+  assert.equal(formatBadge(epsAsset), 'EPS');
+
+  const svgAsset = asset({ format: 'svg', fileExtension: 'svg', mimeType: null, mediaType: 'Vector' });
+  assert.equal(formatBadge(svgAsset), 'SVG');
+  assert.equal(matchesFormat(svgAsset, 'all'), true);
 });
 
 test('mapApifyItem maps actor fields to Asset', () => {

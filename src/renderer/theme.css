@@ -118,6 +118,9 @@ a { color: var(--mint); }
 .rank-badge { position: absolute; left: 8px; top: 8px; background: rgba(6, 20, 15, .82); color: #fff; font-size: 11px; font-weight: 800; border-radius: 7px; padding: 3px 7px; }
 .type-badge { position: absolute; right: 8px; top: 8px; background: var(--teal); color: #04211d; font-size: 10px; font-weight: 800; letter-spacing: .6px; border-radius: 6px; padding: 3px 7px; text-transform: uppercase; }
 .download-badge { position: absolute; right: 8px; bottom: 8px; background: rgba(13, 84, 63, .94); color: #d9fff2; font-size: 12px; font-weight: 800; border-radius: 99px; padding: 4px 9px; }
+.format-badge { position: absolute; right: 8px; top: 34px; font-size: 10px; font-weight: 800; letter-spacing: .5px; border-radius: 6px; padding: 3px 7px; background: rgba(6, 20, 15, .82); color: #fff; }
+.format-badge.fmt-png { background: #1d7a63; color: #d9fff2; }
+.format-badge.fmt-vector { background: var(--amber); color: #2a1c02; }
 .new-badge { position: absolute; left: 8px; bottom: 8px; background: var(--amber); color: #2a1c02; font-size: 10px; font-weight: 900; border-radius: 6px; padding: 3px 7px; }
 .asset-body { padding: 11px 12px 12px; display: flex; flex-direction: column; gap: 7px; flex: 1; }
 .asset-title { font-weight: 700; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 38px; }

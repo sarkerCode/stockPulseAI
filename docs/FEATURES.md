@@ -2,7 +2,7 @@
 
 ## 1. Contributor Asset Tracker
 
-Input: contributor ID (digits) or profile URL (`/contributor/<id>/...`). Type filter: All Types / Photo / Illustration / Vector / Video. AI filter: All (AI + Non-AI) / AI only / Non-AI only. Files limit: 20 / 30 / 50 / 100 / 200 / All (default 50).
+Input: contributor ID (digits) or profile URL (`/contributor/<id>/...`). Type filter: All Types / Photo / Illustration / Vector / Video. AI filter: All (AI + Non-AI) / AI only / Non-AI only. Format filter: All formats / JPEG only / PNG only / Vector (EPS/AI/SVG). Files limit: 20 / 30 / 50 / 100 / 200 / All (default 50).
 
 **Sort options (ProContributor style):**
 | Option | Behavior |
@@ -21,7 +21,7 @@ Progress: per-page scan checklist + progress bar while loading.
 
 ## 2. Keyword Research
 
-Input: keyword text. Type dropdown (Gtrik style): All types / Photo only / Illustration only / Vector only / Video only. AI filter as above. Result count (default 10).
+Input: keyword text. Type dropdown (Gtrik style): All types / Photo only / Illustration only / Vector only / Video only. Format dropdown: All formats / JPEG only / PNG only / Vector (EPS/AI/SVG) — classification by authoritative download extension (GraphQL `fileExtension`: `png` = Adobe "JPEG and PNG" transparent-PNG asset, `jpg` = JPEG file; SSR preview format alone is misleading). PNG+Photo combination returns an explanatory warning (PNGs are illustrations). AI filter as above. Result count (default 10). Cards show a format badge (PNG/JPG/EPS/SVG).
 
 **Sort options (Gtrik style):**
 | Option | Behavior |

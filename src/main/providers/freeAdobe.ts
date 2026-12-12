@@ -1,5 +1,5 @@
 import { BrowserWindow } from 'electron';
-import { sortContributorAssets, sortKeywordAssets } from '../../shared/logic.ts';
+import { matchesFormat, sortContributorAssets, sortKeywordAssets } from '../../shared/logic.ts';
 import type {
   Asset,
   DataResult,
@@ -26,6 +26,8 @@ interface SsrAsset {
   categoryName: string | null;
   mediaType: string;
   orderKey: number;
+  format: string | null;
+  fileExtension: string | null;
 }
 
 interface SsrPage {
@@ -46,6 +48,8 @@ interface GraphqlAssetInfo {
   isGenerativeAi: boolean | null;
   hasReleases: boolean | null;
   isEditorial: boolean | null;
+  fileExtension: string | null;
+  mimeType: string | null;
 }
 
 // Exact download/view counts, keywords, upload date and category from Adobe's own GraphQL.
@@ -58,7 +62,7 @@ export async function graphqlEnrich(ids: string[]): Promise<Map<string, GraphqlA
     const query =
       'query { getAssetDetails(_ids:[' +
       chunk.map((id) => `"${id}"`).join(',') +
-      ']) { _id metadata { _id title creationDate assetType isGentech hasReleases isEditorial ' +
+      ']) { _id metadata { _id title creationDate assetType isGentech hasReleases isEditorial fileExtension mimeType ' +
       'metrics { downloads views } keywords category { id name } contributor { id name } } } }';
     const resp = await fetch(GRAPHQL_URL, {
       method: 'POST',
@@ -94,6 +98,8 @@ export async function graphqlEnrich(ids: string[]): Promise<Map<string, GraphqlA
         isGenerativeAi: typeof md.isGentech === 'boolean' ? md.isGentech : null,
         hasReleases: typeof md.hasReleases === 'boolean' ? md.hasReleases : null,
         isEditorial: typeof md.isEditorial === 'boolean' ? md.isEditorial : null,
+        fileExtension: typeof md.fileExtension === 'string' ? md.fileExtension : null,
+        mimeType: typeof md.mimeType === 'string' ? md.mimeType : null,
       });
     }
   }
@@ -187,6 +193,8 @@ class SsrSession {
                     categoryName: a.category && a.category.name ? a.category.name : null,
                     mediaType: a.media_type_label || a.asset_type || 'File',
                     orderKey: Number(a.order_key || 0),
+                    format: a.format || null,
+                    fileExtension: a.file_extension || null,
                   }));
                   const text = document.body ? document.body.innerText : '';
                   const m = text.match(/([\\d,]+)\\s+results/i);
@@ -234,6 +242,9 @@ function mergeAssets(ssr: SsrAsset[], info: Map<string, GraphqlAssetInfo>, sourc
       isFireflyGenerated: null,
       hasReleases: g?.hasReleases ?? null,
       isEditorial: g?.isEditorial ?? null,
+      format: s.format,
+      fileExtension: g?.fileExtension || s.fileExtension,
+      mimeType: g?.mimeType || null,
       rank: idx + 1,
       source,
     };
@@ -308,6 +319,10 @@ export async function trackContributorFree(input: TrackContributorInput, progres
   if (assets.every((a) => a.downloads == null)) throw new Error('Free provider returned no download counts from Adobe.');
   assets = applyAiFilter(assets, input.ai);
   if (input.ai !== 'all') warnings.push('Free AI filter uses Adobe isGentech flag; API provider has exact AI/Firefly flags.');
+  if (input.format && input.format !== 'all') {
+    assets = assets.filter((a) => matchesFormat(a, input.format));
+    if (input.format === 'png' && input.type === 'photo') warnings.push('PNG files are illustrations on Adobe Stock, not Photos.');
+  }
   assets = sortContributorAssets(assets, input.sort);
 
   return { source: 'free', assets, totalEstimate, warnings, tookMs: 0 };
@@ -315,7 +330,17 @@ export async function trackContributorFree(input: TrackContributorInput, progres
 
 export async function keywordResearchFree(input: KeywordResearchInput, progress: ProgressFn): Promise<DataResult> {
   const warnings: string[] = [];
-  const typesToScan: { type: TypeFilter; label: string }[] =
+  const format = input.format ?? 'all';
+  if (format === 'png' && input.type === 'photo') {
+    return {
+      source: 'free',
+      assets: [],
+      totalEstimate: 0,
+      warnings: ['PNG files are illustrations on Adobe Stock, not Photos (Adobe shows these as "JPEG and PNG"). Use Illustration only or All types with PNG format.'],
+      tookMs: 0,
+    };
+  }
+  let typesToScan: { type: TypeFilter; label: string }[] =
     input.type === 'all'
       ? [
           { type: 'photo', label: 'Photo scan' },
@@ -324,10 +349,15 @@ export async function keywordResearchFree(input: KeywordResearchInput, progress:
           { type: 'video', label: 'Video scan' },
         ]
       : [{ type: input.type, label: `${input.type[0].toUpperCase()}${input.type.slice(1)} scan` }];
+  if (format === 'png' && input.type === 'all') {
+    typesToScan = typesToScan.filter((t) => t.type === 'illustration' || t.type === 'vector');
+    warnings.push('PNG format: scanned Illustration + Vector only (PNG assets live there, not in Photos).');
+  }
 
   const order = input.sort === 'newest' ? 'creation' : input.sort === 'relevance' ? 'relevance' : 'nb_downloads';
   const poolPerType = Math.min(200, Math.max(input.count * 3, 100));
-  const pagesPerType = Math.max(1, Math.ceil(poolPerType / 100));
+  // PNG assets are a small subset deep in pools — page deeper when PNG-only is requested.
+  const pagesPerType = format === 'png' ? 5 : Math.max(1, Math.ceil(poolPerType / 100));
 
   const merged: SsrAsset[] = [];
   const seen = new Set<string>();
@@ -371,6 +401,10 @@ export async function keywordResearchFree(input: KeywordResearchInput, progress:
   let assets = mergeAssets(merged, info, 'free');
   if (assets.every((a) => a.downloads == null)) throw new Error('Free provider returned no download counts from Adobe.');
   assets = applyAiFilter(assets, input.ai);
+  if (format !== 'all') {
+    assets = assets.filter((a) => matchesFormat(a, format));
+    if (assets.length === 0) warnings.push(`No ${format.toUpperCase()} assets found in the fetched pool for this keyword.`);
+  }
   assets = sortKeywordAssets(assets, input.sort).slice(0, input.count);
 
   return { source: 'free', assets, totalEstimate, warnings, tookMs: 0 };

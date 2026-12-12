@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { sortKeywordAssets } from '@shared/logic';
-import type { AiFilter, Asset, DataResult, KeywordSort, ProgressEvent, TypeFilter } from '@shared/types';
+import type { AiFilter, Asset, DataResult, FormatFilter, KeywordSort, ProgressEvent, TypeFilter } from '@shared/types';
 import AssetCard from '../components/AssetCard.tsx';
 
 interface Props {
@@ -11,6 +11,7 @@ interface Props {
 export default function KeywordResearch({ onTrackCreator, seed }: Props) {
   const [keyword, setKeyword] = useState('');
   const [type, setType] = useState<TypeFilter>('all');
+  const [format, setFormat] = useState<FormatFilter>('all');
   const [sort, setSort] = useState<KeywordSort>('recent-downloads');
   const [ai, setAi] = useState<AiFilter>('all');
   const [count, setCount] = useState(10);
@@ -72,7 +73,7 @@ export default function KeywordResearch({ onTrackCreator, seed }: Props) {
     setStartedAt(Date.now());
     setElapsedSec(0);
     try {
-      const data = await api.keywordResearch({ keyword: query, type, ai, sort, count });
+      const data = await api.keywordResearch({ keyword: query, type, ai, sort, count, format });
       setResult(data);
       if (data.warnings.length) setNotice(data.warnings.join(' '));
     } catch (err) {
@@ -133,6 +134,15 @@ export default function KeywordResearch({ onTrackCreator, seed }: Props) {
             </select>
           </div>
           <div className="field">
+            <label htmlFor="kw-format">Format</label>
+            <select id="kw-format" className="select" value={format} onChange={(e) => setFormat(e.target.value as FormatFilter)}>
+              <option value="all">All formats</option>
+              <option value="jpeg">JPEG only</option>
+              <option value="png">PNG only</option>
+              <option value="vector">Vector (EPS/AI/SVG)</option>
+            </select>
+          </div>
+          <div className="field">
             <label htmlFor="kw-sort">Sort</label>
             <select id="kw-sort" className="select" value={sort} onChange={(e) => setSort(e.target.value as KeywordSort)}>
               <option value="relevance">Relevance</option>
@@ -158,6 +168,9 @@ export default function KeywordResearch({ onTrackCreator, seed }: Props) {
           </button>
         </div>
         <div className="muted small">Free Adobe data is tried first. If it fails and an API key is set in Settings, the API provider runs automatically.</div>
+        {type === 'photo' && format === 'png' ? (
+          <div className="muted small">Note: PNG files are illustrations on Adobe Stock (shown as “JPEG and PNG”), not Photos — results will be empty for Photo + PNG. Use Illustration or All types with PNG.</div>
+        ) : null}
       </form>
 
       {(loading || progress.length > 0) && (

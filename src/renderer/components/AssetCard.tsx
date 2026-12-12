@@ -1,4 +1,4 @@
-import { ageLabel, downloadsPerDay, isNew30 } from '@shared/logic';
+import { ageLabel, downloadsPerDay, formatBadge, formatGroup, isNew30 } from '@shared/logic';
 import type { Asset, AuditIssue } from '@shared/types';
 
 interface Props {
@@ -26,6 +26,7 @@ export default function AssetCard({ asset, index, variant, issues, copiedLabel, 
         ) : null}
         <span className="rank-badge">#{index + 1}</span>
         <span className="type-badge">{mediaLabel}</span>
+        {formatBadge(asset) ? <span className={`format-badge fmt-${formatGroup(asset)}`}>{formatBadge(asset)}</span> : null}
         {isNew30(asset) ? <span className="new-badge">NEW</span> : null}
         <span className="download-badge">↓ {asset.downloads ?? '—'}</span>
       </div>

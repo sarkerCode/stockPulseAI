@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { buildTrackerCsv, portfolioGrowth, sortContributorAssets, topKeywords } from '@shared/logic';
-import type { Asset, ContributorSort, DataResult, ProgressEvent, TypeFilter } from '@shared/types';
+import type { Asset, ContributorSort, DataResult, FormatFilter, ProgressEvent, TypeFilter } from '@shared/types';
 import AssetCard from '../components/AssetCard.tsx';
 
 interface Props {
@@ -18,6 +18,7 @@ export default function ContributorTracker({ seed }: Props) {
   const [creatorInput, setCreatorInput] = useState('');
   const [type, setType] = useState<TypeFilter>('all');
   const [ai, setAi] = useState<'all' | 'ai' | 'non-ai'>('all');
+  const [format, setFormat] = useState<FormatFilter>('all');
   const [sort, setSort] = useState<ContributorSort>('most-downloaded');
   const [limit, setLimit] = useState(50);
   const [loading, setLoading] = useState(false);
@@ -60,7 +61,7 @@ export default function ContributorTracker({ seed }: Props) {
       setNotice(null);
       setProgress([]);
       try {
-        const data = await api.trackContributor({ creatorId, type, ai, sort, limit });
+        const data = await api.trackContributor({ creatorId, type, ai, sort, limit, format });
         setResult(data);
         if (data.warnings.length) setNotice(data.warnings.join(' '));
       } catch (err) {
@@ -69,7 +70,7 @@ export default function ContributorTracker({ seed }: Props) {
         setLoading(false);
       }
     },
-    [type, ai, sort, limit],
+    [type, ai, sort, limit, format],
   );
 
   useEffect(() => {
@@ -167,6 +168,15 @@ export default function ContributorTracker({ seed }: Props) {
               <option value="all">All (AI + Non-AI)</option>
               <option value="ai">AI only</option>
               <option value="non-ai">Non-AI only</option>
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="ct-format">Format</label>
+            <select id="ct-format" className="select" value={format} onChange={(e) => setFormat(e.target.value as FormatFilter)}>
+              <option value="all">All formats</option>
+              <option value="jpeg">JPEG only</option>
+              <option value="png">PNG only</option>
+              <option value="vector">Vector (EPS/AI/SVG)</option>
             </select>
           </div>
           <div className="field">

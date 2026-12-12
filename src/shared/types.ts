@@ -23,6 +23,9 @@ export interface Asset {
   isFireflyGenerated: boolean | null;
   hasReleases?: boolean | null;
   isEditorial?: boolean | null;
+  format?: string | null; // primary format from search (jpeg, ai/eps, svg, ...)
+  fileExtension?: string | null; // authoritative download extension (png assets show "JPEG and PNG" on Adobe)
+  mimeType?: string | null;
   rank: number | null; // SSR relevance/search order (1-based) when known
   source: AssetSource;
 }
@@ -32,12 +35,15 @@ export type KeywordSort = 'recent-downloads' | 'most-downloaded' | 'newest' | 'r
 export type TypeFilter = 'all' | 'photo' | 'illustration' | 'vector' | 'video';
 export type AiFilter = 'all' | 'ai' | 'non-ai';
 
+export type FormatFilter = 'all' | 'jpeg' | 'png' | 'vector';
+
 export interface TrackContributorInput {
   creatorId: string; // numeric id or full contributor URL
   type: TypeFilter;
   ai: AiFilter;
   sort: ContributorSort;
   limit: number; // 0 = all
+  format?: FormatFilter;
 }
 
 export interface KeywordResearchInput {
@@ -46,6 +52,7 @@ export interface KeywordResearchInput {
   ai: AiFilter;
   sort: KeywordSort;
   count: number;
+  format?: FormatFilter;
 }
 
 export interface DataResult {
