@@ -112,13 +112,13 @@ export default function KeywordResearch({ onTrackCreator, seed }: Props) {
       </p>
 
       <form
-        className="panel search-panel"
+        className="panel search-panel filter-bar-panel"
         onSubmit={(e) => {
           e.preventDefault();
           void runScan();
         }}
       >
-        <div className="search-row">
+        <div className="search-row filter-bar">
           <div className="field grow">
             <label htmlFor="kw-input">Keyword</label>
             <input id="kw-input" className="input" placeholder="e.g. Valentine's Day" value={keyword} onChange={(e) => setKeyword(e.target.value)} />
@@ -135,7 +135,17 @@ export default function KeywordResearch({ onTrackCreator, seed }: Props) {
           </div>
           <div className="field">
             <label htmlFor="kw-format">Format</label>
-            <select id="kw-format" className="select" value={format} onChange={(e) => setFormat(e.target.value as FormatFilter)}>
+            <select
+              id="kw-format"
+              className="select"
+              value={format}
+              onChange={(e) => {
+                const next = e.target.value as FormatFilter;
+                setFormat(next);
+                // PNG files live under Illustration on Adobe Stock — auto-switch impossible combos.
+                if (next === 'png' && (type === 'photo' || type === 'video')) setType('illustration');
+              }}
+            >
               <option value="all">All formats</option>
               <option value="jpeg">JPEG only</option>
               <option value="png">PNG only</option>
@@ -167,10 +177,7 @@ export default function KeywordResearch({ onTrackCreator, seed }: Props) {
             {loading ? 'Scanning…' : 'Scan'}
           </button>
         </div>
-        <div className="muted small">Free Adobe data is tried first. If it fails and an API key is set in Settings, the API provider runs automatically.</div>
-        {type === 'photo' && format === 'png' ? (
-          <div className="muted small">Note: PNG files are illustrations on Adobe Stock (shown as “JPEG and PNG”), not Photos — results will be empty for Photo + PNG. Use Illustration or All types with PNG.</div>
-        ) : null}
+        <div className="muted small">Free Adobe first · API fallback if needed · PNG = illustration type on Adobe Stock</div>
       </form>
 
       {(loading || progress.length > 0) && (

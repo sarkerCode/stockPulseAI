@@ -135,13 +135,13 @@ export default function ContributorTracker({ seed }: Props) {
       </p>
 
       <form
-        className="panel search-panel"
+        className="panel search-panel filter-bar-panel"
         onSubmit={(e) => {
           e.preventDefault();
           void runTrack(creatorInput);
         }}
       >
-        <div className="search-row">
+        <div className="search-row filter-bar">
           <div className="field grow">
             <label htmlFor="creator-id">Contributor ID / profile link</label>
             <input
@@ -172,7 +172,16 @@ export default function ContributorTracker({ seed }: Props) {
           </div>
           <div className="field">
             <label htmlFor="ct-format">Format</label>
-            <select id="ct-format" className="select" value={format} onChange={(e) => setFormat(e.target.value as FormatFilter)}>
+            <select
+              id="ct-format"
+              className="select"
+              value={format}
+              onChange={(e) => {
+                const next = e.target.value as FormatFilter;
+                setFormat(next);
+                if (next === 'png' && (type === 'photo' || type === 'video')) setType('illustration');
+              }}
+            >
               <option value="all">All formats</option>
               <option value="jpeg">JPEG only</option>
               <option value="png">PNG only</option>

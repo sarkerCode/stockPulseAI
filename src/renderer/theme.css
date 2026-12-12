@@ -163,6 +163,18 @@ a { color: var(--mint); }
 :root[data-theme="light"] .notice.ok { border-color: #8fd0b8; color: #0b5f45; background: #e9f8f1; }
 :root[data-theme="light"] .asset-thumb-wrap { background: #ffffff; }
 
+/* Compact one-line filter bars (Keyword Research + Contributor Tracker) */
+.filter-bar-panel { padding: 12px 14px; }
+.filter-bar { flex-wrap: nowrap; gap: 8px; align-items: flex-end; }
+.filter-bar .field { gap: 4px; }
+.filter-bar .field.grow { min-width: 170px; }
+.filter-bar .input,
+.filter-bar .select { min-height: 36px; padding: 7px 10px; font-size: 13px; }
+.filter-bar .btn { min-height: 36px; padding: 8px 14px; }
+@media (max-width: 1100px) {
+  .filter-bar { flex-wrap: wrap; }
+}
+
 /* Profile Audit */
 .audit-layout { display: grid; grid-template-columns: 302px 1fr; gap: 16px; align-items: start; }
 .profile-item { display: flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); padding: 6px; }
