@@ -90,6 +90,7 @@ Owner laptop constraints: i5-3210M (2c/4t), 8 GB RAM, Intel HD 4000, Windows 10,
 11. `fix(niche): provider order official -> apify -> serpapi -> free direct`
 12. `fix(niche): fast scans (single apify run, no adobe enrichment, cancel), shared countries, volume column, serpapi 250`
 13. `docs: record NSIS installer build`
+14. `docs: user installation guide in README (installer, portable, keys, troubleshooting)`
 
 ## How to run
 
